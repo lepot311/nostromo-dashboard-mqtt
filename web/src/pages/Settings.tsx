@@ -11,6 +11,7 @@ import {
   type SlotName,
   type Theme,
   type TopicInfo,
+  type TopicPosition,
 } from '../types';
 
 export function Settings() {
@@ -72,6 +73,20 @@ export function Settings() {
           </select>
         </header>
         <p className="retro-dim">THE THEME IS SHARED BY EVERY DEVICE THAT OPENS THIS DASHBOARD.</p>
+        <div className="bulk-bar">
+          <label className="retro-dim">
+            TOPIC LINE{' '}
+            <select
+              className="retro-select"
+              aria-label="Topic line position"
+              value={state.topicPosition}
+              onChange={(e) => void run(() => api.setTopicPosition(e.target.value as TopicPosition))}
+            >
+              <option value="top">UNDER TITLE</option>
+              <option value="bottom">BOTTOM OF FRAME</option>
+            </select>
+          </label>
+        </div>
       </section>
 
       <section className="retro-panel">

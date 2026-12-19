@@ -8,10 +8,12 @@ import type { HistoryRow } from '../types';
 
 /** Panel for one MQTT topic. Its body is chosen by the widget's effective type. */
 export function WidgetPanel({ topic, children }: { topic: string; children?: ReactNode }) {
-  const { topic: lookup, valueOf, renderSlot } = useDashboard();
+  const { topic: lookup, valueOf, renderSlot, state } = useDashboard();
   const info = lookup(topic);
   if (!info) return null;
 
+  const topicPosition = state?.topicPosition ?? 'top';
+  const topicLine = <span className="retro-panel-topic">{topic}</span>;
   const value = valueOf(topic);
   const body = (
     <div className="retro-panel-body">
@@ -21,13 +23,18 @@ export function WidgetPanel({ topic, children }: { topic: string; children?: Rea
   return (
     <section className={`retro-panel widget widget-${info.type}`} aria-label={info.title ?? topic}>
       <header className="retro-panel-header">
-        <span className="retro-panel-title">{info.title ?? topic}</span>
+        <div className="retro-panel-heading">
+          <span className="retro-panel-title">{info.title ?? topic}</span>
+          {topicPosition === 'top' && topicLine}
+        </div>
       </header>
       {renderSlot(topic, 'Shell', { children: body }) ?? body}
-      <footer className="retro-panel-footer">
-        <span className="retro-panel-topic">{topic}</span>
-        {children}
-      </footer>
+      {(topicPosition === 'bottom' || children) && (
+        <footer className="retro-panel-footer">
+          {topicPosition === 'bottom' && topicLine}
+          {children}
+        </footer>
+      )}
     </section>
   );
 }

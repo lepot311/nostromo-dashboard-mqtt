@@ -84,9 +84,19 @@ function serializeLibrary(row: LibraryRow) {
 
 export const THEMES = ['station', 'nostromo'] as const;
 
-function currentTheme(): string {
-  const row = db.prepare<[string], { value: string }>('SELECT value FROM settings WHERE key = ?').get('theme');
-  return row && (THEMES as readonly string[]).includes(row.value) ? row.value : 'station';
+export const TOPIC_POSITIONS = ['top', 'bottom'] as const;
+
+/** A server-wide setting, falling back when unset or not one of the allowed values. */
+function readSetting<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  const row = db.prepare<[string], { value: string }>('SELECT value FROM settings WHERE key = ?').get(key);
+  return row && (allowed as readonly string[]).includes(row.value) ? (row.value as T) : fallback;
+}
+
+function writeSetting(key: string, value: string): void {
+  db.prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+  ).run(key, value);
+  bus.emit('changed');
 }
 
 export function snapshot() {
@@ -145,7 +155,8 @@ export function snapshot() {
     libraries: libraryQueries.all.all().map(serializeLibrary),
     widgetTypes: WIDGET_TYPES,
     allVisuals: ALL_VISUALS,
-    theme: currentTheme(),
+    theme: readSetting('theme', THEMES, 'station'),
+    topicPosition: readSetting('topicPosition', TOPIC_POSITIONS, 'top'),
     defaultVisuals: DEFAULT_VISUAL,
     systems: SYSTEMS,
     slotNames: SLOT_NAMES,
@@ -173,10 +184,14 @@ export function registerApi(app: FastifyInstance): void {
   app.put('/api/settings/theme', async (request) => {
     const theme = optionalChoice((request.body as { theme?: unknown })?.theme, THEMES, 'theme');
     if (!theme) throw badRequest('theme is required');
-    db.prepare(
-      'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-    ).run('theme', theme);
-    bus.emit('changed');
+    writeSetting('theme', theme);
+    return { ok: true };
+  });
+
+  app.put('/api/settings/topic-position', async (request) => {
+    const position = optionalChoice((request.body as { position?: unknown })?.position, TOPIC_POSITIONS, 'position');
+    if (!position) throw badRequest('position is required');
+    writeSetting('topicPosition', position);
     return { ok: true };
   });
 

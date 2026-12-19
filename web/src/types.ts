@@ -20,6 +20,7 @@ export interface HistoryRow {
 }
 
 export type Theme = 'station' | 'nostromo';
+export type TopicPosition = 'top' | 'bottom';
 
 export const THEME_LABELS: Record<Theme, string> = {
   station: '80s STATION',
@@ -95,6 +96,7 @@ export interface AppState {
   widgetTypes: WidgetType[];
   allVisuals: string[];
   theme: Theme;
+  topicPosition: TopicPosition;
   defaultVisuals: Record<WidgetType, string>;
   systems: SystemId[];
   slotNames: SlotName[];

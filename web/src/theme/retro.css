@@ -784,3 +784,16 @@ input {
   border-color: var(--ink);
   background: rgb(125 255 178 / 0.08);
 }
+
+/* The topic line sits under the title (or at the bottom of the frame when the setting says so). */
+.retro-panel-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.retro-panel-heading .retro-panel-topic {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
