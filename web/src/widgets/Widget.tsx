@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { useDashboard } from '../state/DashboardContext';
 import type { SlotName, TopicInfo } from '../types';
 import type { SlotProps } from '../libs/slots';
@@ -6,8 +6,20 @@ import { Plate, Readout, Sparkline, Toggle, type PlateTone } from './builtin';
 import { formatNumber, isActive, isClosed, isOn, isOnline, numberOf, primaryNumber, preview } from './values';
 import type { HistoryRow } from '../types';
 
+/** Chart height for an expanded widget, or null when the widget is in the dashboard grid. */
+export const ChartHeightContext = createContext<number | null>(null);
+
 /** Panel for one MQTT topic. Its body is chosen by the widget's effective type. */
-export function WidgetPanel({ topic, children }: { topic: string; children?: ReactNode }) {
+export function WidgetPanel({
+  topic,
+  children,
+  onExpand,
+}: {
+  topic: string;
+  children?: ReactNode;
+  /** When set, the title opens the widget full screen. */
+  onExpand?: () => void;
+}) {
   const { topic: lookup, valueOf, renderSlot, state } = useDashboard();
   const info = lookup(topic);
   if (!info) return null;
@@ -24,7 +36,13 @@ export function WidgetPanel({ topic, children }: { topic: string; children?: Rea
     <section className={`retro-panel widget widget-${info.type}`} aria-label={info.title ?? topic}>
       <header className="retro-panel-header">
         <div className="retro-panel-heading">
-          <span className="retro-panel-title">{info.title ?? topic}</span>
+          {onExpand ? (
+            <button type="button" className="retro-panel-title retro-panel-title-button" onClick={onExpand}>
+              {info.title ?? topic}
+            </button>
+          ) : (
+            <span className="retro-panel-title">{info.title ?? topic}</span>
+          )}
           {topicPosition === 'top' && topicLine}
         </div>
       </header>
@@ -73,6 +91,7 @@ function chartRows(rows: HistoryRow[]): Record<string, number | string>[] {
 
 function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
   const { command, renderSlot, historyOf } = useDashboard();
+  const height = useContext(ChartHeightContext) ?? undefined;
   const slot = (name: SlotName, props: SlotProps, fallback: ReactNode) => renderSlot(info.topic, name, props) ?? fallback;
   const rows = historyOf(info.topic);
   const on = isOn(value);
@@ -157,7 +176,7 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
           </div>
           {chart(
             'AreaChart',
-            { data: chartRows(rows), xKey: 'time', series },
+            { data: chartRows(rows), xKey: 'time', series, height },
             <Sparkline values={rows.map((r) => r.temperature ?? r.value).filter((v): v is number => v !== undefined)} />,
           )}
         </>
@@ -173,7 +192,7 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
           {reading !== undefined && <Readout label="READING" value={formatNumber(reading, 2)} />}
           {chart(
             'LineChart',
-            { data: chartRows(rows), xKey: 'time', series },
+            { data: chartRows(rows), xKey: 'time', series, height },
             <Sparkline values={key ? rows.map((r) => r[key]) : []} />,
           )}
         </>
@@ -190,7 +209,7 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
       const text = reading === undefined ? '—' : formatNumber(reading, 2);
       return slot(
         'Waveform',
-        { phase, title: 'SIGNAL', readout: { label: 'READING', value: text } },
+        { phase, title: 'SIGNAL', readout: { label: 'READING', value: text }, height },
         <Readout label="READING" value={text} />,
       );
     }

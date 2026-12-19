@@ -808,3 +808,78 @@ input {
 :root[data-frame='frameless'] section.widget .retro-panel-header {
   border-bottom-color: transparent;
 }
+
+/* Title that opens a widget full screen. Looks like the title text, but is a button. */
+.retro-panel-title-button {
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.retro-panel-title-button:hover {
+  text-shadow: var(--glow);
+}
+
+/* Full-screen widget: covers the whole window. The close button floats over the widget. */
+.widget-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--bg);
+}
+
+.widget-overlay-body {
+  position: absolute;
+  inset: 0;
+  padding: 8px;
+}
+
+.widget-overlay-body section.widget {
+  height: 100%;
+  overflow: auto;
+}
+
+.widget-overlay-body section.widget .retro-panel-header {
+  padding-right: 56px;
+}
+
+.widget-overlay-body section.widget .retro-panel-title {
+  font-size: 28px;
+}
+
+.widget-overlay-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  background: var(--bg-panel);
+  font-size: 20px;
+}
+
+/* Expanded widgets fill the window vertically: the panel is a full-height column and its body takes the rest. */
+.widget-overlay-body section.widget {
+  display: flex;
+  flex-direction: column;
+}
+
+.widget-overlay-body section.widget .retro-panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.widget-overlay-body section.widget .eva-root,
+.widget-overlay-body section.widget .eu-shell {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+}

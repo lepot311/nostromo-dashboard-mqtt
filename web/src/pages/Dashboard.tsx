@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   DndContext,
   PointerSensor,
@@ -14,7 +14,7 @@ import {
 } from '@dnd-kit/core';
 import { api } from '../api';
 import { useDashboard } from '../state/DashboardContext';
-import { WidgetPanel } from '../widgets/Widget';
+import { ChartHeightContext, WidgetPanel } from '../widgets/Widget';
 import type { GroupInfo, ViewInfo } from '../types';
 
 /** Where a dragged widget should land. */
@@ -103,6 +103,7 @@ export function Dashboard({ editing }: { editing: boolean }) {
   const [activeViewId, setActiveViewId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<Placement | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   if (!state) return <p className="retro-dim">ESTABLISHING LINK…</p>;
@@ -260,7 +261,12 @@ export function Dashboard({ editing }: { editing: boolean }) {
                                 {shown.map((topic, i) => (
                                   <Fragment key={topic}>
                                     <SlotDrop side="before" topic={topic} editing={editing} />
-                                    <DraggableWidget topic={topic} editing={editing} hint={hintFor(hint, topic)}>
+                                    <DraggableWidget
+                                      topic={topic}
+                                      editing={editing}
+                                      hint={hintFor(hint, topic)}
+                                      onExpand={() => setExpanded(topic)}
+                                    >
                                       {editing && (
                                         <MoveWidget
                                           groups={view.groups}
@@ -293,7 +299,14 @@ export function Dashboard({ editing }: { editing: boolean }) {
                 </header>
                 <UngroupedDrop editing={editing}>
                   {ungrouped.map((topic) => (
-                    <DraggableWidget key={topic} topic={topic} editing={editing} hint={undefined} dropTarget={false}>
+                    <DraggableWidget
+                        key={topic}
+                        topic={topic}
+                        editing={editing}
+                        hint={undefined}
+                        dropTarget={false}
+                        onExpand={() => setExpanded(topic)}
+                      >
                       {editing && (
                         <MoveWidget groups={view.groups} currentId={null} onPick={(target) => void moveTopic(topic, target)} />
                       )}
@@ -304,8 +317,66 @@ export function Dashboard({ editing }: { editing: boolean }) {
             )}
           </>
         )}
+
+        {expanded && <ExpandedWidget topic={expanded} onClose={() => setExpanded(null)} />}
       </div>
     </DndContext>
+  );
+}
+
+/**
+ * A widget filling the whole window, in browser fullscreen where the browser allows it.
+ * Closed with its button, the Escape key, or by leaving fullscreen.
+ */
+function ExpandedWidget({ topic, onClose }: { topic: string; onClose: () => void }) {
+  // The effects below run once per open, so they read the latest close handler through a ref.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+
+  // Charts take a fixed pixel height, so size them from the space the window leaves below the title and readouts.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [chartHeight, setChartHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const element = bodyRef.current;
+    if (!element) return;
+    const update = () => setChartHeight(Math.min(900, Math.max(160, element.clientHeight - 220)));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeRef.current();
+    };
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) closeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    // Needs the tap that opened the widget as its user gesture; browsers that refuse it still get the full window.
+    document.documentElement.requestFullscreen?.().catch(() => undefined);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      if (document.fullscreenElement) void document.exitFullscreen();
+    };
+  }, []);
+
+  return (
+    <div className="widget-overlay" role="dialog" aria-modal="true" aria-label={topic}>
+      <button type="button" className="retro-button widget-overlay-close" onClick={() => onClose()}>
+        ✕
+      </button>
+      <div className="widget-overlay-body" ref={bodyRef}>
+        <ChartHeightContext.Provider value={chartHeight}>
+          <WidgetPanel topic={topic} />
+        </ChartHeightContext.Provider>
+      </div>
+    </div>
   );
 }
 
@@ -318,12 +389,14 @@ function DraggableWidget({
   editing,
   hint,
   dropTarget = true,
+  onExpand,
   children,
 }: {
   topic: string;
   editing: boolean;
   hint: 'before' | 'after' | 'above' | 'below' | undefined;
   dropTarget?: boolean;
+  onExpand?: () => void;
   children?: ReactNode;
 }) {
   const { attributes, listeners, setNodeRef: setDragRef, transform, isDragging } = useDraggable({
@@ -349,7 +422,9 @@ function DraggableWidget({
           ⠿
         </button>
       )}
-      <WidgetPanel topic={topic}>{children}</WidgetPanel>
+      <WidgetPanel topic={topic} onExpand={onExpand}>
+        {children}
+      </WidgetPanel>
     </div>
   );
 }

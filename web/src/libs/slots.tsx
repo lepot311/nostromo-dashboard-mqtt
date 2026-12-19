@@ -20,6 +20,8 @@ export interface SlotProps {
   open?: boolean;
   word?: string;
   variant?: 'emergency' | 'danger' | 'alert';
+  /** Chart height in pixels. Expanded widgets pass one that fills the window. */
+  height?: number;
   min?: number;
   max?: number;
   label?: string;
@@ -64,13 +66,13 @@ export function renderSlotComponent(slot: SlotName, Component: Component, p: Slo
     case 'StatusPlate':
       return <Component tone={p.tone ?? 'neutral'} label={p.label} />;
     case 'LineChart':
-      return <Component data={p.data} xKey={p.xKey} series={p.series} curve="linear" ticks={3} height={160} />;
+      return <Component data={p.data} xKey={p.xKey} series={p.series} curve="linear" ticks={3} height={p.height ?? 160} />;
     case 'AreaChart':
-      return <Component data={p.data} xKey={p.xKey} series={p.series} legend ticks={3} height={180} />;
+      return <Component data={p.data} xKey={p.xKey} series={p.series} legend ticks={3} height={p.height ?? 180} />;
     case 'LevelBars':
       return <Component columns={p.columns} max={p.max ?? 100} />;
     case 'Waveform':
-      return <Component phase={p.phase} title={p.title} readout={p.readout} height={180} />;
+      return <Component phase={p.phase} title={p.title} readout={p.readout} height={p.height ?? 180} />;
     case 'HexField':
       return <Component mode={p.mode} intensity={p.intensity} title={p.title} />;
     case 'AlertFlash':
