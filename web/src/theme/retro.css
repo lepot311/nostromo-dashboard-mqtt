@@ -574,3 +574,9 @@ input {
 .retro-table td:nth-child(3) {
   min-width: 240px;
 }
+
+.topic-search {
+  min-width: 0;
+  width: min(100%, 320px);
+  margin-left: auto;
+}

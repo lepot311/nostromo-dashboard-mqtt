@@ -10,6 +10,7 @@ export function Settings() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [bulkLibrary, setBulkLibrary] = useState<string>('');
+  const [query, setQuery] = useState('');
 
   if (!state) return <p className="retro-dim">ESTABLISHING LINK…</p>;
 
@@ -30,6 +31,11 @@ export function Settings() {
       else next.add(topic);
       return next;
     });
+
+  const needle = query.trim().toLowerCase();
+  const visibleTopics = needle
+    ? state.topics.filter((t) => t.topic.toLowerCase().includes(needle) || (t.title ?? '').toLowerCase().includes(needle))
+    : state.topics;
 
   const chosen = [...selected];
   const bulkEnable = (enabled: boolean) => run(() => Promise.all(chosen.map((topic) => api.updateWidget({ topic, enabled }))));
@@ -53,6 +59,14 @@ export function Settings() {
       <section className="retro-panel">
         <header className="retro-panel-header">
           <span className="retro-panel-title">TOPICS</span>
+          <input
+            className="retro-input topic-search"
+            type="search"
+            placeholder="Filter by topic or title"
+            aria-label="Filter topics"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </header>
         <div className="bulk-bar">
           <span className="retro-dim">{chosen.length} SELECTED</span>
@@ -87,6 +101,12 @@ export function Settings() {
           <p className="retro-dim">NO MESSAGES RECEIVED YET. CHECK THE BROKER SUBSCRIPTION AND TOPIC FILTER.</p>
         )}
 
+        {needle && (
+          <p className="retro-dim">
+            SHOWING {visibleTopics.length} OF {state.topics.length} TOPICS
+          </p>
+        )}
+
         <div className="table-scroll">
           <table className="retro-table">
             <thead>
@@ -102,7 +122,7 @@ export function Settings() {
               </tr>
             </thead>
             <tbody>
-              {state.topics.map((topic) => (
+              {visibleTopics.map((topic) => (
                 <TopicRow
                   key={topic.topic}
                   topic={topic}
