@@ -147,7 +147,7 @@ export function Settings() {
                   libraries={state.libraries}
                   systems={state.systems}
                   types={state.widgetTypes}
-                  visualOptions={state.visualOptions}
+                  allVisuals={state.allVisuals}
                   defaultVisuals={state.defaultVisuals}
                   onSave={(patch) => void run(() => api.updateWidget({ topic: topic.topic, ...patch }))}
                 />
@@ -169,7 +169,7 @@ function TopicRow({
   libraries,
   systems,
   types,
-  visualOptions,
+  allVisuals,
   defaultVisuals,
   onSave,
 }: {
@@ -179,7 +179,7 @@ function TopicRow({
   libraries: LibraryInfo[];
   systems: string[];
   types: string[];
-  visualOptions: Record<string, string[]>;
+  allVisuals: string[];
   defaultVisuals: Record<string, string>;
   onSave: (patch: Partial<WidgetPatch>) => void;
 }) {
@@ -237,7 +237,7 @@ function TopicRow({
           onChange={(e) => onSave({ visual: e.target.value || null })}
         >
           <option value="">AUTO ({VISUAL_LABELS[defaultVisuals[topic.type]] ?? defaultVisuals[topic.type]})</option>
-          {(visualOptions[topic.type] ?? []).map((visual) => (
+          {allVisuals.map((visual) => (
             <option key={visual} value={visual}>
               {VISUAL_LABELS[visual] ?? visual}
             </option>

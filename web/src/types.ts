@@ -83,7 +83,7 @@ export interface AppState {
   views: ViewInfo[];
   libraries: LibraryInfo[];
   widgetTypes: WidgetType[];
-  visualOptions: Record<WidgetType, string[]>;
+  allVisuals: string[];
   defaultVisuals: Record<WidgetType, string>;
   systems: SystemId[];
   slotNames: SlotName[];

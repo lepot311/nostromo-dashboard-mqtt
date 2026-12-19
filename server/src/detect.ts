@@ -20,19 +20,6 @@ export function systemFor(type: WidgetType): SystemId {
   return SYSTEM_OF[type];
 }
 
-/** Visual variants each widget type can use. The first entry is never a default; see DEFAULT_VISUAL. */
-export const VISUAL_OPTIONS: Record<WidgetType, readonly string[]> = {
-  light: ['toggle'],
-  switch: ['toggle'],
-  plug: ['levels', 'stat'],
-  climate: ['area', 'stat'],
-  contact: ['plate', 'hex', 'alert'],
-  motion: ['hex', 'plate', 'alert'],
-  active: ['plate', 'alert'],
-  sensor: ['line', 'area', 'wave', 'stat'],
-  raw: ['raw'],
-};
-
 export const DEFAULT_VISUAL: Record<WidgetType, string> = {
   light: 'toggle',
   switch: 'toggle',
@@ -45,7 +32,8 @@ export const DEFAULT_VISUAL: Record<WidgetType, string> = {
   raw: 'raw',
 };
 
-export const ALL_VISUALS: string[] = [...new Set(Object.values(VISUAL_OPTIONS).flat())];
+/** Every visual a topic can use. Any of them works for any topic; ones that don't fit its data fall back. */
+export const ALL_VISUALS = ['toggle', 'stat', 'levels', 'area', 'line', 'wave', 'plate', 'hex', 'alert', 'raw'] as const;
 
 /** Numeric fields of a payload, for history charts. Plain numbers become { value }. */
 export function numericSample(json: unknown, payload: string): Record<string, number> | null {

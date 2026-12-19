@@ -16,7 +16,6 @@ import {
   detectType,
   SYSTEMS,
   systemFor,
-  VISUAL_OPTIONS,
   WIDGET_TYPES,
   type SystemId,
   type WidgetType,
@@ -64,7 +63,7 @@ function resolveWidget(topic: string, row: WidgetRow | undefined) {
 
 /** The user's visual if it suits the widget's type, otherwise the type's default. */
 function effectiveVisual(type: WidgetType, visual: string | null): string {
-  return visual && VISUAL_OPTIONS[type].includes(visual) ? visual : DEFAULT_VISUAL[type];
+  return visual && (ALL_VISUALS as readonly string[]).includes(visual) ? visual : DEFAULT_VISUAL[type];
 }
 
 function serializeLibrary(row: LibraryRow) {
@@ -130,7 +129,7 @@ export function snapshot() {
     views,
     libraries: libraryQueries.all.all().map(serializeLibrary),
     widgetTypes: WIDGET_TYPES,
-    visualOptions: VISUAL_OPTIONS,
+    allVisuals: ALL_VISUALS,
     defaultVisuals: DEFAULT_VISUAL,
     systems: SYSTEMS,
     slotNames: SLOT_NAMES,

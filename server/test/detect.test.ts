@@ -5,7 +5,7 @@ import {
   detectType,
   numericSample,
   systemFor,
-  VISUAL_OPTIONS,
+  ALL_VISUALS,
   WIDGET_TYPES,
 } from '../src/detect';
 import { parseTopicFilters } from '../src/config';
@@ -100,7 +100,7 @@ describe('parseTopicFilters', () => {
 describe('visuals', () => {
   it('uses a default that each widget type actually offers', () => {
     for (const type of WIDGET_TYPES) {
-      expect(VISUAL_OPTIONS[type]).toContain(DEFAULT_VISUAL[type]);
+      expect(ALL_VISUALS).toContain(DEFAULT_VISUAL[type]);
     }
   });
 });

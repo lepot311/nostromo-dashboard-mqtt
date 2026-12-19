@@ -73,6 +73,9 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
   const on = isOn(value);
   const change = (next: boolean) => command(info.topic, next ? 'ON' : 'OFF');
   const toggle = slot('Switch', { checked: on, onChange: change }, <Toggle on={on} onChange={change} />);
+  // A chart needs at least two samples; topics without numeric history fall back to the sparkline.
+  const chart = (name: SlotName, props: SlotProps, fallback: ReactNode) =>
+    rows.length >= 2 ? slot(name, props, fallback) : fallback;
 
   switch (info.visual) {
     case 'toggle':
@@ -147,7 +150,7 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
             {temperature !== undefined && <Readout label="TEMP" value={formatNumber(temperature)} unit="°C" />}
             {humidity !== undefined && <Readout label="HUMIDITY" value={formatNumber(humidity, 0)} unit="%" />}
           </div>
-          {slot(
+          {chart(
             'AreaChart',
             { data: chartRows(rows), xKey: 'time', series },
             <Sparkline values={rows.map((r) => r.temperature ?? r.value).filter((v): v is number => v !== undefined)} />,
@@ -163,7 +166,7 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
       return (
         <>
           {reading !== undefined && <Readout label="READING" value={formatNumber(reading, 2)} />}
-          {slot(
+          {chart(
             'LineChart',
             { data: chartRows(rows), xKey: 'time', series },
             <Sparkline values={key ? rows.map((r) => r[key]) : []} />,
