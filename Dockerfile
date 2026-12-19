@@ -32,9 +32,10 @@ COPY --from=server /app/server/node_modules ./node_modules
 COPY --from=server /app/server/package.json ./package.json
 COPY --from=web /app/web/dist /app/web/dist
 RUN mkdir -p /data && chown node:node /data
-USER node
+COPY server/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 VOLUME ["/data"]
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/api/state').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["node", "dist/index.js"]
