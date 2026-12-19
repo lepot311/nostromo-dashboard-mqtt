@@ -38,6 +38,23 @@ export function isClosed(value: unknown): boolean | undefined {
   return undefined;
 }
 
+/** Availability from an online/offline payload: plain text, an online boolean, or a state/availability word. */
+export function isOnline(value: unknown): boolean | undefined {
+  if (isRecord(value)) {
+    if (typeof value.online === 'boolean') return value.online;
+    for (const word of [value.state, value.availability]) {
+      if (typeof word === 'string' && ['online', 'offline'].includes(word.trim().toLowerCase())) {
+        return word.trim().toLowerCase() === 'online';
+      }
+    }
+    return undefined;
+  }
+  const text = String(value).trim().toLowerCase();
+  if (text === 'online') return true;
+  if (text === 'offline') return false;
+  return undefined;
+}
+
 export function isActive(value: unknown): boolean {
   if (isRecord(value)) {
     const flag = [value.occupancy, value.motion, value.presence].find((v) => typeof v === 'boolean');

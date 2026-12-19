@@ -1,4 +1,4 @@
-export type WidgetType = 'light' | 'switch' | 'plug' | 'climate' | 'contact' | 'motion' | 'sensor' | 'raw';
+export type WidgetType = 'light' | 'switch' | 'plug' | 'climate' | 'contact' | 'motion' | 'active' | 'sensor' | 'raw';
 export type SystemId = 'power' | 'climate' | 'lighting' | 'security' | 'other';
 export type SlotName = 'Shell' | 'Switch' | 'Meter' | 'Progress' | 'StatTile' | 'StatusPlate';
 

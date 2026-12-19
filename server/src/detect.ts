@@ -1,4 +1,4 @@
-export const WIDGET_TYPES = ['light', 'switch', 'plug', 'climate', 'contact', 'motion', 'sensor', 'raw'] as const;
+export const WIDGET_TYPES = ['light', 'switch', 'plug', 'climate', 'contact', 'motion', 'active', 'sensor', 'raw'] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 export const SYSTEMS = ['power', 'climate', 'lighting', 'security', 'other'] as const;
@@ -7,6 +7,7 @@ export type SystemId = (typeof SYSTEMS)[number];
 const SYSTEM_OF: Record<WidgetType, SystemId> = {
   light: 'lighting',
   switch: 'other',
+  active: 'other',
   plug: 'power',
   climate: 'climate',
   contact: 'security',
@@ -17,6 +18,12 @@ const SYSTEM_OF: Record<WidgetType, SystemId> = {
 
 export function systemFor(type: WidgetType): SystemId {
   return SYSTEM_OF[type];
+}
+
+const AVAILABILITY_WORDS = ['online', 'offline'];
+
+function isAvailabilityWord(value: unknown): boolean {
+  return typeof value === 'string' && AVAILABILITY_WORDS.includes(value.trim().toLowerCase());
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -36,6 +43,9 @@ export function detectType(topic: string, payload: string, json: unknown = parse
   if (isRecord(json)) {
     const has = (key: string) => key in json;
     if (typeof json.contact === 'boolean') return 'contact';
+    if (typeof json.online === 'boolean' || isAvailabilityWord(json.state) || isAvailabilityWord(json.availability)) {
+      return 'active';
+    }
     if (typeof json.occupancy === 'boolean' || typeof json.motion === 'boolean' || typeof json.presence === 'boolean') {
       return 'motion';
     }
@@ -48,6 +58,7 @@ export function detectType(topic: string, payload: string, json: unknown = parse
 
   const text = payload.trim().toLowerCase();
   const lowerTopic = topic.toLowerCase();
+  if (AVAILABILITY_WORDS.includes(text)) return 'active';
   if (text === 'on' || text === 'off') return 'switch';
   if (['open', 'closed', 'true', 'false'].includes(text) && /door|window|contact/.test(lowerTopic)) return 'contact';
   if (text !== '' && !Number.isNaN(Number(text))) {

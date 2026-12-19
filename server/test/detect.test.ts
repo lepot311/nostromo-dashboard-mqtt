@@ -27,6 +27,13 @@ describe('detectType', () => {
     expect(detectType('zigbee/relay', '{"state":"ON"}')).toBe('switch');
   });
 
+  it('detects online/offline availability as active', () => {
+    expect(detectType('ambientweather/543204416DF8', 'offline')).toBe('active');
+    expect(detectType('zigbee/bridge/state', 'online')).toBe('active');
+    expect(detectType('zigbee/hub', '{"state":"online"}')).toBe('active');
+    expect(detectType('zigbee/hub', '{"online":false}')).toBe('active');
+  });
+
   it('detects plain ON/OFF payloads as switches', () => {
     expect(detectType('garage/light', 'ON')).toBe('switch');
   });
@@ -44,7 +51,7 @@ describe('detectType', () => {
   });
 
   it('falls back to raw for anything else', () => {
-    expect(detectType('misc/status', 'online')).toBe('raw');
+    expect(detectType('misc/status', 'warming up')).toBe('raw');
     expect(detectType('misc/nested', '{"a":{"b":1}}')).toBe('raw');
   });
 });
