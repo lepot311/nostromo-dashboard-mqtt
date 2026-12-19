@@ -12,6 +12,7 @@ import {
   type Theme,
   type TopicInfo,
   type TopicPosition,
+  type WidgetFrame,
 } from '../types';
 
 export function Settings() {
@@ -84,6 +85,18 @@ export function Settings() {
             >
               <option value="top">UNDER TITLE</option>
               <option value="bottom">BOTTOM OF FRAME</option>
+            </select>
+          </label>
+          <label className="retro-dim">
+            WIDGET FRAME{' '}
+            <select
+              className="retro-select"
+              aria-label="Widget frame"
+              value={state.widgetFrame}
+              onChange={(e) => void run(() => api.setWidgetFrame(e.target.value as WidgetFrame))}
+            >
+              <option value="framed">FRAMED</option>
+              <option value="frameless">FRAMELESS</option>
             </select>
           </label>
         </div>

@@ -85,6 +85,7 @@ function serializeLibrary(row: LibraryRow) {
 export const THEMES = ['station', 'nostromo'] as const;
 
 export const TOPIC_POSITIONS = ['top', 'bottom'] as const;
+export const WIDGET_FRAMES = ['framed', 'frameless'] as const;
 
 /** A server-wide setting, falling back when unset or not one of the allowed values. */
 function readSetting<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
@@ -157,6 +158,7 @@ export function snapshot() {
     allVisuals: ALL_VISUALS,
     theme: readSetting('theme', THEMES, 'station'),
     topicPosition: readSetting('topicPosition', TOPIC_POSITIONS, 'top'),
+    widgetFrame: readSetting('widgetFrame', WIDGET_FRAMES, 'framed'),
     defaultVisuals: DEFAULT_VISUAL,
     systems: SYSTEMS,
     slotNames: SLOT_NAMES,
@@ -185,6 +187,13 @@ export function registerApi(app: FastifyInstance): void {
     const theme = optionalChoice((request.body as { theme?: unknown })?.theme, THEMES, 'theme');
     if (!theme) throw badRequest('theme is required');
     writeSetting('theme', theme);
+    return { ok: true };
+  });
+
+  app.put('/api/settings/widget-frame', async (request) => {
+    const frame = optionalChoice((request.body as { frame?: unknown })?.frame, WIDGET_FRAMES, 'frame');
+    if (!frame) throw badRequest('frame is required');
+    writeSetting('widgetFrame', frame);
     return { ok: true };
   });
 

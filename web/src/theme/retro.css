@@ -797,3 +797,14 @@ input {
   font-size: 12px;
   color: var(--ink-dim);
 }
+
+/* Frameless widgets: no border or background on the widget cards. Settings panels keep their frames. */
+:root[data-frame='frameless'] section.widget {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+:root[data-frame='frameless'] section.widget .retro-panel-header {
+  border-bottom-color: transparent;
+}

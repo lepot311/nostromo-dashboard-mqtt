@@ -25,7 +25,8 @@ function Shell() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    document.documentElement.dataset.frame = state?.widgetFrame ?? 'framed';
+  }, [theme, state?.widgetFrame]);
 
   return (
     <div className="app">
