@@ -1,0 +1,576 @@
+/* STATION // 1980s starship console. Colours are tokens so a library or a theme can override them. */
+
+:root {
+  --bg: #030604;
+  --bg-panel: #07100b;
+  --ink: #7dffb2;
+  --ink-dim: #3f8a62;
+  --ink-hot: #ffb347;
+  --ok: #7dffb2;
+  --warn: #ffb347;
+  --alert: #ff4d4d;
+  --line: #1f5c41;
+  --glow: 0 0 6px rgb(125 255 178 / 0.45);
+  --font-display: 'League Gothic', 'Barlow Condensed', sans-serif;
+  --font-mono: 'Share Tech Mono', 'Courier Prime', ui-monospace, monospace;
+  --gutter: 16px;
+  --touch: 44px;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  overflow-x: hidden;
+}
+
+body::after {
+  /* CRT scanlines over everything, non-interactive. */
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 0.18) 2px 3px);
+  z-index: 10;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.app {
+  min-height: 100vh;
+  padding: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+
+.app-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.app-title-main {
+  font-family: var(--font-display);
+  font-size: 44px;
+  letter-spacing: 0.12em;
+  text-shadow: var(--glow);
+}
+
+.app-title-sub {
+  font-size: 12px;
+  color: var(--ink-dim);
+  letter-spacing: 0.3em;
+}
+
+.page-nav,
+.view-bar,
+.view-actions,
+.group-edit,
+.library-actions,
+.palette-actions,
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.page-nav {
+  margin-left: auto;
+}
+
+.app-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Buttons, tabs and inputs */
+
+.retro-tab,
+.retro-button,
+.retro-select,
+.retro-input {
+  min-height: var(--touch);
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  letter-spacing: 0.08em;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  cursor: pointer;
+}
+
+.retro-tab:hover,
+.retro-button:hover,
+.retro-select:hover {
+  border-color: var(--ink);
+  box-shadow: var(--glow);
+}
+
+.retro-tab.is-active {
+  background: var(--ink);
+  color: var(--bg);
+  text-shadow: none;
+}
+
+.retro-button:disabled,
+.retro-tab:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.retro-danger {
+  border-color: var(--alert);
+  color: var(--alert);
+}
+
+.retro-select {
+  background: var(--bg-panel);
+  max-width: 100%;
+}
+
+.retro-input {
+  background: var(--bg-panel);
+  width: 100%;
+  min-width: 120px;
+}
+
+.retro-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch);
+  color: var(--ink-hot);
+}
+
+.retro-check input {
+  width: 22px;
+  height: 22px;
+}
+
+/* Panels and widgets */
+
+.retro-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: inset 0 0 24px rgb(125 255 178 / 0.04);
+}
+
+.retro-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 6px;
+}
+
+.retro-panel-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.1em;
+}
+
+.retro-panel-system {
+  font-size: 12px;
+  color: var(--ink-hot);
+  letter-spacing: 0.2em;
+}
+
+.retro-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.retro-panel-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.retro-panel-topic {
+  overflow-wrap: anywhere;
+}
+
+.retro-dim {
+  color: var(--ink-dim);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+.retro-alert {
+  color: var(--alert);
+  border: 1px solid var(--alert);
+  padding: 8px 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.retro-tag {
+  font-size: 12px;
+  border: 1px solid var(--ink-hot);
+  color: var(--ink-hot);
+  padding: 2px 6px;
+}
+
+.retro-raw {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink-dim);
+}
+
+/* Plates (status LEDs) */
+
+.retro-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  letter-spacing: 0.15em;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.retro-plate.tone-ok {
+  color: var(--ok);
+}
+
+.retro-plate.tone-warn {
+  color: var(--warn);
+}
+
+.retro-plate.tone-alert {
+  color: var(--alert);
+  animation: flash 1.2s steps(2, start) infinite;
+}
+
+.retro-plate.tone-alert .retro-led {
+  animation: none;
+}
+
+.retro-plate.tone-neutral {
+  color: var(--ink-dim);
+}
+
+.retro-led {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  animation: blink 2.4s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes flash {
+  50% {
+    background: rgb(255 77 77 / 0.15);
+  }
+}
+
+/* Built-in toggle */
+
+.retro-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 120px;
+  min-height: var(--touch);
+  padding: 4px 10px;
+  background: transparent;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.retro-toggle-thumb {
+  width: 28px;
+  height: 16px;
+  border: 1px solid currentColor;
+  position: relative;
+}
+
+.retro-toggle-thumb::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  background: var(--ink-dim);
+  transition: transform 120ms steps(3);
+}
+
+.retro-toggle.is-on .retro-toggle-thumb::after {
+  transform: translateX(12px);
+  background: var(--ink);
+  box-shadow: var(--glow);
+}
+
+.retro-toggle.is-on .retro-toggle-text {
+  color: var(--ink);
+}
+
+.retro-toggle:not(.is-on) .retro-toggle-text {
+  color: var(--ink-dim);
+}
+
+/* Readouts */
+
+.retro-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.retro-readout-label {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--ink-dim);
+}
+
+.retro-readout-value {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+  text-shadow: var(--glow);
+}
+
+.retro-readout-unit {
+  font-size: 16px;
+  color: var(--ink-hot);
+}
+
+/* Dashboard layout */
+
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.view-actions {
+  justify-content: space-between;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+}
+
+.group-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-toggle {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.1em;
+  border: none;
+  background: none;
+  padding: 0;
+  min-height: var(--touch);
+  cursor: pointer;
+  text-align: left;
+}
+
+.widget-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.widget {
+  min-width: 0;
+}
+
+.widget-plug .retro-readout-value,
+.widget-climate .retro-readout-value {
+  font-size: 34px;
+}
+
+/* Settings */
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.retro-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 860px;
+}
+
+.retro-table th,
+.retro-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.retro-table th {
+  font-size: 12px;
+  letter-spacing: 0.15em;
+  color: var(--ink-dim);
+  font-weight: normal;
+}
+
+.retro-table tr.is-disabled {
+  opacity: 0.55;
+}
+
+.topic-name {
+  overflow-wrap: anywhere;
+}
+
+.topic-value {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.palette-form {
+  display: grid;
+  gap: 10px;
+}
+
+.library-card {
+  border: 1px solid var(--line);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.library-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.library-name {
+  font-family: var(--font-display);
+  font-size: 24px;
+  letter-spacing: 0.08em;
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.slot-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.slot-field .retro-select {
+  width: 100%;
+}
+
+/* Tablets: slightly larger touch areas and a single-column settings stack. */
+@media (max-width: 1024px) {
+  .widget-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+
+  .app-title-main {
+    font-size: 36px;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-nav {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .widget-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .view-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-led,
+  .retro-plate.tone-alert {
+    animation: none;
+  }
+}
+
+/* Library shells (Evangelion's EvaShell) size themselves to the viewport; inside a widget they must size to content. */
+.widget .eva-root,
+.widget .eu-shell {
+  height: auto;
+  min-height: 0;
+  width: 100%;
+}
+
+/* Topic names need room; keep the table wide enough that the topic column does not wrap letter by letter. */
+.retro-table {
+  min-width: 1000px;
+}
+
+.retro-table th:nth-child(3),
+.retro-table td:nth-child(3) {
+  min-width: 240px;
+}

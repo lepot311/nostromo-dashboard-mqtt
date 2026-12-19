@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { commandPayload, detectType, systemFor } from '../src/detect';
+
+describe('detectType', () => {
+  it('detects contact sensors from JSON', () => {
+    expect(detectType('zigbee/door', '{"contact":true,"battery":90}')).toBe('contact');
+  });
+
+  it('detects motion sensors', () => {
+    expect(detectType('zigbee/hall', '{"occupancy":false}')).toBe('motion');
+  });
+
+  it('detects climate sensors', () => {
+    expect(detectType('zigbee/th', '{"temperature":21.5,"humidity":44}')).toBe('climate');
+  });
+
+  it('detects smart plugs with power data', () => {
+    expect(detectType('zigbee/plug', '{"state":"ON","power":12.3}')).toBe('plug');
+  });
+
+  it('detects lights from brightness or colour temperature', () => {
+    expect(detectType('zigbee/bulb', '{"state":"OFF","brightness":128}')).toBe('light');
+    expect(detectType('zigbee/bulb', '{"state":"ON","color_temp":300}')).toBe('light');
+  });
+
+  it('falls back to switch for bare state objects', () => {
+    expect(detectType('zigbee/relay', '{"state":"ON"}')).toBe('switch');
+  });
+
+  it('detects plain ON/OFF payloads as switches', () => {
+    expect(detectType('garage/light', 'ON')).toBe('switch');
+  });
+
+  it('detects door contacts from plain text', () => {
+    expect(detectType('shed/door', 'closed')).toBe('contact');
+  });
+
+  it('detects climate from numeric plain payloads on temperature topics', () => {
+    expect(detectType('office/temperature', '19.4')).toBe('climate');
+  });
+
+  it('detects generic numbers as sensors', () => {
+    expect(detectType('office/co2', '640')).toBe('sensor');
+  });
+
+  it('falls back to raw for anything else', () => {
+    expect(detectType('misc/status', 'online')).toBe('raw');
+    expect(detectType('misc/nested', '{"a":{"b":1}}')).toBe('raw');
+  });
+});
+
+describe('systemFor', () => {
+  it('groups widget types into systems', () => {
+    expect(systemFor('plug')).toBe('power');
+    expect(systemFor('climate')).toBe('climate');
+    expect(systemFor('light')).toBe('lighting');
+    expect(systemFor('contact')).toBe('security');
+    expect(systemFor('motion')).toBe('security');
+  });
+});
+
+describe('commandPayload', () => {
+  it('matches JSON state devices', () => {
+    expect(commandPayload({ state: 'OFF' }, 'ON')).toBe('{"state":"ON"}');
+  });
+
+  it('sends plain ON/OFF to other devices', () => {
+    expect(commandPayload('ON', 'OFF')).toBe('OFF');
+    expect(commandPayload(null, 'ON')).toBe('ON');
+  });
+});

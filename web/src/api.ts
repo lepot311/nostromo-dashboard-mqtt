@@ -1,0 +1,45 @@
+import type { AppState, SlotName } from './types';
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = (await response.json().catch(() => ({}))) as { error?: string } & T;
+  if (!response.ok) throw new Error(data.error ?? response.statusText);
+  return data;
+}
+
+export interface WidgetPatch {
+  topic: string;
+  enabled?: boolean;
+  type?: string | null;
+  system?: string | null;
+  title?: string | null;
+  commandTopic?: string | null;
+  libraryId?: string | null;
+}
+
+export const api = {
+  state: () => request<AppState>('GET', '/api/state'),
+  updateWidget: (patch: WidgetPatch) => request('PUT', '/api/widgets', patch),
+  assignLibrary: (topics: string[], libraryId: string | null) =>
+    request('POST', '/api/widgets/bulk', { topics, libraryId }),
+  command: (topic: string, state: 'ON' | 'OFF') => request('POST', '/api/command', { topic, state }),
+
+  createView: (name: string) => request<{ id: number }>('POST', '/api/views', { name }),
+  renameView: (id: number, name: string) => request('PATCH', `/api/views/${id}`, { name }),
+  deleteView: (id: number) => request('DELETE', `/api/views/${id}`),
+  generateSystems: () => request<{ id: number }>('POST', '/api/views/generate-systems'),
+  createGroup: (viewId: number, name: string) => request('POST', `/api/views/${viewId}/groups`, { name }),
+  updateGroup: (id: number, patch: { name?: string; collapsed?: boolean }) =>
+    request('PATCH', `/api/groups/${id}`, patch),
+  deleteGroup: (id: number) => request('DELETE', `/api/groups/${id}`),
+  setGroupTopics: (id: number, topics: string[]) => request('PUT', `/api/groups/${id}/widgets`, { topics }),
+
+  addLibrary: (url: string, name?: string) => request('POST', '/api/libraries', { url, name }),
+  updateLibrary: (id: string, patch: { name?: string; isDefault?: boolean; slots?: Partial<Record<SlotName, string | null>> }) =>
+    request('PATCH', `/api/libraries/${id}`, patch),
+  deleteLibrary: (id: string) => request('DELETE', `/api/libraries/${id}`),
+};

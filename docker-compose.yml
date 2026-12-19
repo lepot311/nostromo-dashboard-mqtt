@@ -1,0 +1,15 @@
+services:
+  dashboard:
+    build: .
+    image: mqtt-dashboard:local
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /data
+    ports:
+      # Published on the LAN only. Set HOST_BIND to a LAN interface address to narrow it further.
+      - "${HOST_BIND:-0.0.0.0}:${HOST_PORT:-8080}:8080"
+    volumes:
+      - ./data:/data
