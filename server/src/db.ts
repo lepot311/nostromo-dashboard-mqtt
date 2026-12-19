@@ -32,7 +32,8 @@ db.exec(`
     system TEXT,
     title TEXT,
     command_topic TEXT,
-    library_id TEXT REFERENCES libraries(id) ON DELETE SET NULL
+    library_id TEXT REFERENCES libraries(id) ON DELETE SET NULL,
+    visual TEXT
   );
 
   CREATE TABLE IF NOT EXISTS views (
@@ -62,6 +63,11 @@ db.exec(`
   );
 `);
 
+// Databases created before visuals existed lack this column.
+if (!db.prepare<[], { name: string }>('PRAGMA table_info(widgets)').all().some((c) => c.name === 'visual')) {
+  db.exec('ALTER TABLE widgets ADD COLUMN visual TEXT');
+}
+
 export interface WidgetRow {
   topic: string;
   enabled: number;
@@ -70,6 +76,7 @@ export interface WidgetRow {
   title: string | null;
   command_topic: string | null;
   library_id: string | null;
+  visual: string | null;
 }
 
 export interface LibraryRow {
@@ -104,11 +111,12 @@ export const widgetQueries = {
   all: db.prepare<[], WidgetRow>('SELECT * FROM widgets'),
   get: db.prepare<[string], WidgetRow>('SELECT * FROM widgets WHERE topic = ?'),
   upsert: db.prepare(`
-    INSERT INTO widgets (topic, enabled, type, system, title, command_topic, library_id)
-    VALUES (@topic, @enabled, @type, @system, @title, @command_topic, @library_id)
+    INSERT INTO widgets (topic, enabled, type, system, title, command_topic, library_id, visual)
+    VALUES (@topic, @enabled, @type, @system, @title, @command_topic, @library_id, @visual)
     ON CONFLICT(topic) DO UPDATE SET
       enabled = excluded.enabled, type = excluded.type, system = excluded.system,
-      title = excluded.title, command_topic = excluded.command_topic, library_id = excluded.library_id
+      title = excluded.title, command_topic = excluded.command_topic, library_id = excluded.library_id,
+      visual = excluded.visual
   `),
   clearLibrary: db.prepare('UPDATE widgets SET library_id = NULL WHERE library_id = ?'),
 };

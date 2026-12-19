@@ -3,7 +3,7 @@ import { api, type WidgetPatch } from '../api';
 import { useDashboard } from '../state/DashboardContext';
 import { Toggle } from '../widgets/builtin';
 import { preview } from '../widgets/values';
-import { SYSTEM_LABELS, type LibraryInfo, type SlotName, type TopicInfo } from '../types';
+import { SYSTEM_LABELS, VISUAL_LABELS, type LibraryInfo, type SlotName, type TopicInfo } from '../types';
 
 export function Settings() {
   const { state, error: linkError, refresh } = useDashboard();
@@ -132,6 +132,7 @@ export function Settings() {
                 <th>DETECTED</th>
                 <th>TYPE</th>
                 <th>SYSTEM</th>
+                <th>VISUAL</th>
                 <th>TITLE</th>
                 <th>LIBRARY</th>
               </tr>
@@ -146,6 +147,8 @@ export function Settings() {
                   libraries={state.libraries}
                   systems={state.systems}
                   types={state.widgetTypes}
+                  visualOptions={state.visualOptions}
+                  defaultVisuals={state.defaultVisuals}
                   onSave={(patch) => void run(() => api.updateWidget({ topic: topic.topic, ...patch }))}
                 />
               ))}
@@ -166,6 +169,8 @@ function TopicRow({
   libraries,
   systems,
   types,
+  visualOptions,
+  defaultVisuals,
   onSave,
 }: {
   topic: TopicInfo;
@@ -174,6 +179,8 @@ function TopicRow({
   libraries: LibraryInfo[];
   systems: string[];
   types: string[];
+  visualOptions: Record<string, string[]>;
+  defaultVisuals: Record<string, string>;
   onSave: (patch: Partial<WidgetPatch>) => void;
 }) {
   const [title, setTitle] = useState(topic.title ?? '');
@@ -218,6 +225,21 @@ function TopicRow({
           {systems.map((system) => (
             <option key={system} value={system}>
               {SYSTEM_LABELS[system as keyof typeof SYSTEM_LABELS]}
+            </option>
+          ))}
+        </select>
+      </td>
+      <td>
+        <select
+          className="retro-select"
+          aria-label={`Visual for ${topic.topic}`}
+          value={topic.overrideVisual ?? ''}
+          onChange={(e) => onSave({ visual: e.target.value || null })}
+        >
+          <option value="">AUTO ({VISUAL_LABELS[defaultVisuals[topic.type]] ?? defaultVisuals[topic.type]})</option>
+          {(visualOptions[topic.type] ?? []).map((visual) => (
+            <option key={visual} value={visual}>
+              {VISUAL_LABELS[visual] ?? visual}
             </option>
           ))}
         </select>

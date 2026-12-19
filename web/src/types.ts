@@ -1,6 +1,36 @@
 export type WidgetType = 'light' | 'switch' | 'plug' | 'climate' | 'contact' | 'motion' | 'active' | 'sensor' | 'raw';
 export type SystemId = 'power' | 'climate' | 'lighting' | 'security' | 'other';
-export type SlotName = 'Shell' | 'Switch' | 'Meter' | 'Progress' | 'StatTile' | 'StatusPlate';
+export type SlotName =
+  | 'Shell'
+  | 'Switch'
+  | 'Meter'
+  | 'Progress'
+  | 'StatTile'
+  | 'StatusPlate'
+  | 'LineChart'
+  | 'AreaChart'
+  | 'LevelBars'
+  | 'Waveform'
+  | 'HexField'
+  | 'AlertFlash';
+
+export interface HistoryRow {
+  t: number;
+  [field: string]: number;
+}
+
+export const VISUAL_LABELS: Record<string, string> = {
+  toggle: 'TOGGLE',
+  stat: 'READOUT',
+  levels: 'LEVEL BARS',
+  area: 'AREA CHART',
+  line: 'LINE CHART',
+  wave: 'WAVEFORM',
+  plate: 'STATUS PLATE',
+  hex: 'HEX FIELD',
+  alert: 'ALERT FLASH',
+  raw: 'RAW',
+};
 
 export interface TopicInfo {
   topic: string;
@@ -14,6 +44,8 @@ export interface TopicInfo {
   libraryId: string | null;
   overrideType: WidgetType | null;
   overrideSystem: SystemId | null;
+  overrideVisual: string | null;
+  visual: string;
   detectedType: WidgetType;
   type: WidgetType;
   system: SystemId;
@@ -51,6 +83,8 @@ export interface AppState {
   views: ViewInfo[];
   libraries: LibraryInfo[];
   widgetTypes: WidgetType[];
+  visualOptions: Record<WidgetType, string[]>;
+  defaultVisuals: Record<WidgetType, string>;
   systems: SystemId[];
   slotNames: SlotName[];
 }

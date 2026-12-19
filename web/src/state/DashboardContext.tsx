@@ -2,13 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from '../api';
 import { useLibraryModules, type LibraryModule } from '../libs/loader';
 import { renderSlotComponent, type SlotProps } from '../libs/slots';
-import type { AppState, SlotName, TopicInfo } from '../types';
+import type { AppState, HistoryRow, SlotName, TopicInfo } from '../types';
 
 interface DashboardContextValue {
   state: AppState | null;
   error: string | null;
   refresh: () => Promise<void>;
   topic: (name: string) => TopicInfo | undefined;
+  /** Recent numeric samples for a topic, oldest first. */
+  historyOf: (name: string) => HistoryRow[];
   /** Latest value for a topic: live over WebSocket when available, otherwise the last snapshot. */
   valueOf: (name: string) => unknown;
   command: (name: string, state: 'ON' | 'OFF') => Promise<void>;
@@ -17,6 +19,10 @@ interface DashboardContextValue {
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
+
+// Matches the server's history limit, so live appends and fetched history agree.
+const HISTORY_LIMIT = 100;
+const NO_HISTORY: HistoryRow[] = [];
 
 export function useDashboard(): DashboardContextValue {
   const value = useContext(DashboardContext);
@@ -32,12 +38,15 @@ function wsUrl(): string {
 export function DashboardProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState | null>(null);
   const [live, setLive] = useState<Record<string, unknown>>({});
+  const [history, setHistory] = useState<Record<string, HistoryRow[]>>({});
   const [error, setError] = useState<string | null>(null);
   const modules = useLibraryModules(state?.libraries ?? []);
 
   const refresh = useCallback(async () => {
     try {
-      setState(await api.state());
+      const next = await api.state();
+      setState(next);
+      setHistory(await api.history(next.topics.filter((t) => t.enabled).map((t) => t.topic)));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -52,10 +61,24 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const connect = () => {
       socket = new WebSocket(wsUrl());
       socket.onmessage = (event) => {
-        const message = JSON.parse(event.data as string) as { type: string; topic?: string; json?: unknown; payload?: string };
+        const message = JSON.parse(event.data as string) as {
+          type: string;
+          topic?: string;
+          json?: unknown;
+          payload?: string;
+          lastSeen?: number;
+          sample?: Record<string, number> | null;
+        };
         if (message.type === 'topic' && message.topic) {
           const value = message.json ?? message.payload;
           setLive((previous) => ({ ...previous, [message.topic!]: value }));
+          if (message.sample && message.lastSeen) {
+            const row: HistoryRow = { t: message.lastSeen, ...message.sample };
+            setHistory((previous) => ({
+              ...previous,
+              [message.topic!]: [...(previous[message.topic!] ?? []), row].slice(-HISTORY_LIMIT),
+            }));
+          }
         } else if (message.type === 'changed' || message.type === 'status') {
           void refresh();
         }
@@ -75,6 +98,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const topic = useCallback((name: string) => state?.topics.find((t) => t.topic === name), [state]);
+
+  const historyOf = useCallback((name: string) => history[name] ?? NO_HISTORY, [history]);
 
   const valueOf = useCallback(
     (name: string) => (name in live ? live[name] : state?.topics.find((t) => t.topic === name)?.value),
@@ -110,8 +135,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<DashboardContextValue>(
-    () => ({ state, error, refresh, topic, valueOf, command, renderSlot }),
-    [state, error, refresh, topic, valueOf, command, renderSlot],
+    () => ({ state, error, refresh, topic, historyOf, valueOf, command, renderSlot }),
+    [state, error, refresh, topic, historyOf, valueOf, command, renderSlot],
   );
 
   return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;

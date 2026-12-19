@@ -20,6 +20,44 @@ export function systemFor(type: WidgetType): SystemId {
   return SYSTEM_OF[type];
 }
 
+/** Visual variants each widget type can use. The first entry is never a default; see DEFAULT_VISUAL. */
+export const VISUAL_OPTIONS: Record<WidgetType, readonly string[]> = {
+  light: ['toggle'],
+  switch: ['toggle'],
+  plug: ['levels', 'stat'],
+  climate: ['area', 'stat'],
+  contact: ['plate', 'hex', 'alert'],
+  motion: ['hex', 'plate', 'alert'],
+  active: ['plate', 'alert'],
+  sensor: ['line', 'area', 'wave', 'stat'],
+  raw: ['raw'],
+};
+
+export const DEFAULT_VISUAL: Record<WidgetType, string> = {
+  light: 'toggle',
+  switch: 'toggle',
+  plug: 'levels',
+  climate: 'area',
+  contact: 'plate',
+  motion: 'hex',
+  active: 'plate',
+  sensor: 'line',
+  raw: 'raw',
+};
+
+export const ALL_VISUALS: string[] = [...new Set(Object.values(VISUAL_OPTIONS).flat())];
+
+/** Numeric fields of a payload, for history charts. Plain numbers become { value }. */
+export function numericSample(json: unknown, payload: string): Record<string, number> | null {
+  if (isRecord(json)) {
+    const fields = Object.entries(json).filter(([, v]) => typeof v === 'number' && Number.isFinite(v));
+    return fields.length > 0 ? (Object.fromEntries(fields) as Record<string, number>) : null;
+  }
+  const text = payload.trim();
+  const n = typeof json === 'number' ? json : Number(text);
+  return text !== '' && Number.isFinite(n) ? { value: n } : null;
+}
+
 const AVAILABILITY_WORDS = ['online', 'offline'];
 
 function isAvailabilityWord(value: unknown): boolean {

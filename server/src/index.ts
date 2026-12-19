@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import { registerApi } from './api';
 import { bus } from './bus';
 import { config } from './config';
+import { backfillSlots } from './libraries';
 import { mqttService, type MqttStatus, type TopicState } from './mqtt';
 
 const app = Fastify({ logger: true });
@@ -44,6 +45,7 @@ if (existsSync(config.webDist)) {
   app.log.warn(`No frontend build at ${config.webDist}; API only`);
 }
 
+backfillSlots();
 mqttService.start();
 
 // Inside the container we listen on every interface. Compose decides which host address is published.

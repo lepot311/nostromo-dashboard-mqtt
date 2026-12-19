@@ -9,7 +9,18 @@ import {
   type LibraryRow,
   type WidgetRow,
 } from './db';
-import { commandPayload, detectType, SYSTEMS, systemFor, WIDGET_TYPES, type SystemId, type WidgetType } from './detect';
+import {
+  ALL_VISUALS,
+  commandPayload,
+  DEFAULT_VISUAL,
+  detectType,
+  SYSTEMS,
+  systemFor,
+  VISUAL_OPTIONS,
+  WIDGET_TYPES,
+  type SystemId,
+  type WidgetType,
+} from './detect';
 import { createLibrary, deleteLibrary, libraryDistFile, SLOT_NAMES, type SlotName } from './libraries';
 import { mqttService } from './mqtt';
 
@@ -48,7 +59,12 @@ function resolveWidget(topic: string, row: WidgetRow | undefined) {
   const detected: WidgetType = latest ? detectType(topic, latest.payload, latest.json) : 'raw';
   const type = (row?.type as WidgetType | null) ?? detected;
   const system: SystemId = (row?.system as SystemId | null) ?? systemFor(type);
-  return { detectedType: detected, type, system };
+  return { detectedType: detected, type, system, visual: effectiveVisual(type, row?.visual ?? null) };
+}
+
+/** The user's visual if it suits the widget's type, otherwise the type's default. */
+function effectiveVisual(type: WidgetType, visual: string | null): string {
+  return visual && VISUAL_OPTIONS[type].includes(visual) ? visual : DEFAULT_VISUAL[type];
 }
 
 function serializeLibrary(row: LibraryRow) {
@@ -85,6 +101,7 @@ export function snapshot() {
       libraryId: row?.library_id ?? null,
       overrideType: (row?.type as WidgetType | null) ?? null,
       overrideSystem: (row?.system as SystemId | null) ?? null,
+      overrideVisual: row?.visual ?? null,
       ...resolveWidget(topic, row),
     };
   });
@@ -113,6 +130,8 @@ export function snapshot() {
     views,
     libraries: libraryQueries.all.all().map(serializeLibrary),
     widgetTypes: WIDGET_TYPES,
+    visualOptions: VISUAL_OPTIONS,
+    defaultVisuals: DEFAULT_VISUAL,
     systems: SYSTEMS,
     slotNames: SLOT_NAMES,
   };
@@ -136,6 +155,17 @@ export function registerApi(app: FastifyInstance): void {
 
   app.get('/api/state', async () => snapshot());
 
+  /** Recent numeric samples for the given topics, oldest first. */
+  app.post('/api/history', async (request) => {
+    const topics = (request.body as { topics?: unknown })?.topics;
+    if (!Array.isArray(topics) || topics.some((t) => typeof t !== 'string')) {
+      throw badRequest('topics must be an array of strings');
+    }
+    return Object.fromEntries(
+      (topics as string[]).map((topic) => [topic, mqttService.history.get(topic) ?? []]),
+    );
+  });
+
   app.put('/api/widgets', async (request) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
     const topic = requireString(body.topic, 'topic');
@@ -151,6 +181,10 @@ export function registerApi(app: FastifyInstance): void {
       command_topic:
         body.commandTopic === undefined ? (existing?.command_topic ?? null) : (String(body.commandTopic).trim() || null),
       library_id: body.libraryId === undefined ? (existing?.library_id ?? null) : libraryId(body.libraryId),
+      visual:
+        body.visual === undefined
+          ? (existing?.visual ?? null)
+          : (optionalChoice(body.visual, ALL_VISUALS, 'visual') ?? null),
     };
     widgetQueries.upsert.run(next);
     bus.emit('changed');
@@ -174,6 +208,7 @@ export function registerApi(app: FastifyInstance): void {
           title: existing?.title ?? null,
           command_topic: existing?.command_topic ?? null,
           library_id: id,
+          visual: existing?.visual ?? null,
         });
       }
     })();

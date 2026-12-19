@@ -1,4 +1,4 @@
-import type { AppState, SlotName } from './types';
+import type { AppState, HistoryRow, SlotName } from './types';
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
@@ -16,6 +16,7 @@ export interface WidgetPatch {
   enabled?: boolean;
   type?: string | null;
   system?: string | null;
+  visual?: string | null;
   title?: string | null;
   commandTopic?: string | null;
   libraryId?: string | null;
@@ -27,6 +28,7 @@ export const api = {
   assignLibrary: (topics: string[], libraryId: string | null) =>
     request('POST', '/api/widgets/bulk', { topics, libraryId }),
   command: (topic: string, state: 'ON' | 'OFF') => request('POST', '/api/command', { topic, state }),
+  history: (topics: string[]) => request<Record<string, HistoryRow[]>>('POST', '/api/history', { topics }),
 
   createView: (name: string) => request<{ id: number }>('POST', '/api/views', { name }),
   renameView: (id: number, name: string) => request('PATCH', `/api/views/${id}`, { name }),

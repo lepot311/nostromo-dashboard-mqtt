@@ -39,3 +39,18 @@ export function Plate({ tone, label }: { tone: PlateTone; label: string }) {
     </div>
   );
 }
+
+/** Tiny line of recent values, drawn without a library. */
+export function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return <p className="retro-dim">COLLECTING…</p>;
+  const low = Math.min(...values);
+  const span = Math.max(...values) - low || 1;
+  const points = values
+    .map((v, i) => `${(i / (values.length - 1)) * 100},${100 - ((v - low) / span) * 100}`)
+    .join(' ');
+  return (
+    <svg className="retro-sparkline" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Recent values">
+      <polyline points={points} />
+    </svg>
+  );
+}

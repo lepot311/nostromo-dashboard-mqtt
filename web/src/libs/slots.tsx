@@ -4,6 +4,22 @@ import type { SlotName } from '../types';
 /** Generic props every slot understands. Each slot picks the ones its component takes. */
 export interface SlotProps {
   value?: number | string | null;
+  // Charts
+  data?: Record<string, number | string>[];
+  xKey?: string;
+  series?: { key: string; label: string; tone: string }[];
+  // Level bars
+  columns?: { key: string; label: string; value: number; max?: number }[];
+  // Waveform
+  phase?: number;
+  readout?: { label: string; value: string; unit?: string };
+  title?: string;
+  // Hex field and alert flash
+  mode?: 'operation' | 'breach';
+  intensity?: number;
+  open?: boolean;
+  word?: string;
+  variant?: 'emergency' | 'danger' | 'alert';
   min?: number;
   max?: number;
   label?: string;
@@ -47,5 +63,17 @@ export function renderSlotComponent(slot: SlotName, Component: Component, p: Slo
       return <Component label={p.label} value={p.value} unit={p.unit} caption={p.caption} tone={p.tone ?? 'default'} />;
     case 'StatusPlate':
       return <Component tone={p.tone ?? 'neutral'} label={p.label} />;
+    case 'LineChart':
+      return <Component data={p.data} xKey={p.xKey} series={p.series} curve="linear" ticks={3} height={160} />;
+    case 'AreaChart':
+      return <Component data={p.data} xKey={p.xKey} series={p.series} legend ticks={3} height={180} />;
+    case 'LevelBars':
+      return <Component columns={p.columns} max={p.max ?? 100} />;
+    case 'Waveform':
+      return <Component phase={p.phase} title={p.title} readout={p.readout} height={180} />;
+    case 'HexField':
+      return <Component mode={p.mode} intensity={p.intensity} title={p.title} />;
+    case 'AlertFlash':
+      return <Component variant={p.variant ?? 'alert'} open={p.open} word={p.word} contained />;
   }
 }

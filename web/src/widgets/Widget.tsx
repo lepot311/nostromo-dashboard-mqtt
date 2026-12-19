@@ -3,8 +3,9 @@ import { useDashboard } from '../state/DashboardContext';
 import type { SlotName, TopicInfo } from '../types';
 import { SYSTEM_LABELS } from '../types';
 import type { SlotProps } from '../libs/slots';
-import { Plate, Readout, Toggle, type PlateTone } from './builtin';
+import { Plate, Readout, Sparkline, Toggle, type PlateTone } from './builtin';
 import { formatNumber, isActive, isClosed, isOn, isOnline, numberOf, primaryNumber, preview } from './values';
+import type { HistoryRow } from '../types';
 
 /** Panel for one MQTT topic. Its body is chosen by the widget's effective type. */
 export function WidgetPanel({ topic, children }: { topic: string; children?: ReactNode }) {
@@ -33,73 +34,187 @@ export function WidgetPanel({ topic, children }: { topic: string; children?: Rea
   );
 }
 
-function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
-  const { command, renderSlot } = useDashboard();
-  const slot = (name: SlotName, props: SlotProps, fallback: ReactNode) => renderSlot(info.topic, name, props) ?? fallback;
+/** Alarm state and the plate wording for a status-type widget. */
+function statusOf(info: TopicInfo, value: unknown): { alarm: boolean; tone: PlateTone; label: string } {
+  if (info.type === 'contact') {
+    const closed = isClosed(value);
+    if (closed === undefined) return { alarm: false, tone: 'neutral', label: 'UNKNOWN' };
+    return closed ? { alarm: false, tone: 'ok', label: 'CLOSED' } : { alarm: true, tone: 'warn', label: 'OPEN' };
+  }
+  if (info.type === 'motion') {
+    const active = isActive(value);
+    return active ? { alarm: true, tone: 'alert', label: 'MOTION' } : { alarm: false, tone: 'ok', label: 'CLEAR' };
+  }
+  const online = isOnline(value);
+  if (online === undefined) return { alarm: false, tone: 'neutral', label: 'UNKNOWN' };
+  return online ? { alarm: false, tone: 'ok', label: 'ONLINE' } : { alarm: true, tone: 'alert', label: 'OFFLINE' };
+}
 
-  switch (info.type) {
-    case 'light':
-    case 'switch':
-    case 'plug': {
-      const on = isOn(value);
-      const change = (next: boolean) => command(info.topic, next ? 'ON' : 'OFF');
+/** Last n numeric fields of the history as chart series. */
+function seriesFor(rows: HistoryRow[], keys?: string[]): { key: string; label: string; tone: string }[] {
+  const latest = rows[rows.length - 1];
+  if (!latest) return [];
+  const available = Object.keys(latest).filter((k) => k !== 't' && (!keys || keys.includes(k)));
+  const tones = ['mint', 'amber', 'blue'];
+  return available.slice(0, 3).map((key, i) => ({ key, label: key.toUpperCase(), tone: tones[i % tones.length] }));
+}
+
+function chartRows(rows: HistoryRow[]): Record<string, number | string>[] {
+  return rows.map(({ t, ...fields }) => ({
+    time: new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    ...fields,
+  }));
+}
+
+function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
+  const { command, renderSlot, historyOf } = useDashboard();
+  const slot = (name: SlotName, props: SlotProps, fallback: ReactNode) => renderSlot(info.topic, name, props) ?? fallback;
+  const rows = historyOf(info.topic);
+  const on = isOn(value);
+  const change = (next: boolean) => command(info.topic, next ? 'ON' : 'OFF');
+  const toggle = slot('Switch', { checked: on, onChange: change }, <Toggle on={on} onChange={change} />);
+
+  switch (info.visual) {
+    case 'toggle':
+      return <>{toggle}</>;
+
+    case 'levels': {
       const power = numberOf(value, 'power');
+      const fallback = power === undefined ? null : <Readout label="POWER" value={formatNumber(power)} unit="W" />;
+      const levels =
+        power === undefined
+          ? null
+          : slot(
+              'LevelBars',
+              { columns: [{ key: 'power', label: 'POWER', value: power, max: 2000 }], max: 2000 },
+              fallback,
+            );
       return (
         <>
-          {slot('Switch', { checked: on, onChange: change }, <Toggle on={on} onChange={change} />)}
-          {power !== undefined &&
-            slot(
-              'StatTile',
-              { label: 'POWER', value: formatNumber(power), unit: 'W' },
-              <Readout label="POWER" value={formatNumber(power)} unit="W" />,
-            )}
+          {toggle}
+          {levels}
         </>
       );
     }
-    case 'climate': {
-      const temperature = numberOf(value, 'temperature');
-      const humidity = numberOf(value, 'humidity');
-      return (
-        <>
-          {temperature !== undefined &&
-            slot(
-              'StatTile',
-              { label: 'TEMP', value: formatNumber(temperature), unit: '°C' },
-              <Readout label="TEMP" value={formatNumber(temperature)} unit="°C" />,
-            )}
-          {humidity !== undefined &&
-            slot(
-              'Meter',
-              { value: humidity, min: 0, max: 100, label: 'HUMIDITY' },
-              <Readout label="HUMIDITY" value={formatNumber(humidity, 0)} unit="%" />,
-            )}
-        </>
-      );
-    }
-    case 'contact': {
-      const closed = isClosed(value);
-      const tone: PlateTone = closed === undefined ? 'neutral' : closed ? 'ok' : 'warn';
-      const label = closed === undefined ? 'UNKNOWN' : closed ? 'CLOSED' : 'OPEN';
-      return slot('StatusPlate', { tone, label }, <Plate tone={tone} label={label} />);
-    }
-    case 'motion': {
-      const active = isActive(value);
-      const tone: PlateTone = active ? 'alert' : 'ok';
-      const label = active ? 'MOTION' : 'CLEAR';
-      return slot('StatusPlate', { tone, label }, <Plate tone={tone} label={label} />);
-    }
-    case 'active': {
-      const online = isOnline(value);
-      const tone: PlateTone = online === undefined ? 'neutral' : online ? 'ok' : 'alert';
-      const label = online === undefined ? 'UNKNOWN' : online ? 'ONLINE' : 'OFFLINE';
-      return slot('StatusPlate', { tone, label }, <Plate tone={tone} label={label} />);
-    }
-    case 'sensor': {
+
+    case 'stat': {
+      if (info.type === 'climate') {
+        const temperature = numberOf(value, 'temperature');
+        const humidity = numberOf(value, 'humidity');
+        return (
+          <>
+            {temperature !== undefined &&
+              slot(
+                'StatTile',
+                { label: 'TEMP', value: formatNumber(temperature), unit: '°C' },
+                <Readout label="TEMP" value={formatNumber(temperature)} unit="°C" />,
+              )}
+            {humidity !== undefined &&
+              slot(
+                'Meter',
+                { value: humidity, min: 0, max: 100, label: 'HUMIDITY' },
+                <Readout label="HUMIDITY" value={formatNumber(humidity, 0)} unit="%" />,
+              )}
+          </>
+        );
+      }
+      if (info.type === 'plug') {
+        const power = numberOf(value, 'power');
+        return (
+          <>
+            {toggle}
+            {power !== undefined &&
+              slot(
+                'StatTile',
+                { label: 'POWER', value: formatNumber(power), unit: 'W' },
+                <Readout label="POWER" value={formatNumber(power)} unit="W" />,
+              )}
+          </>
+        );
+      }
       const reading = primaryNumber(value);
       const text = reading === undefined ? preview(value, null) : formatNumber(reading, 2);
       return slot('StatTile', { label: 'READING', value: text }, <Readout label="READING" value={text} />);
     }
+
+    case 'area': {
+      const series = seriesFor(rows, ['temperature', 'humidity']);
+      const temperature = numberOf(value, 'temperature');
+      const humidity = numberOf(value, 'humidity');
+      return (
+        <>
+          <div className="readout-row">
+            {temperature !== undefined && <Readout label="TEMP" value={formatNumber(temperature)} unit="°C" />}
+            {humidity !== undefined && <Readout label="HUMIDITY" value={formatNumber(humidity, 0)} unit="%" />}
+          </div>
+          {slot(
+            'AreaChart',
+            { data: chartRows(rows), xKey: 'time', series },
+            <Sparkline values={rows.map((r) => r.temperature ?? r.value).filter((v): v is number => v !== undefined)} />,
+          )}
+        </>
+      );
+    }
+
+    case 'line': {
+      const reading = primaryNumber(value);
+      const series = seriesFor(rows);
+      const key = series[0]?.key;
+      return (
+        <>
+          {reading !== undefined && <Readout label="READING" value={formatNumber(reading, 2)} />}
+          {slot(
+            'LineChart',
+            { data: chartRows(rows), xKey: 'time', series },
+            <Sparkline values={key ? rows.map((r) => r[key]) : []} />,
+          )}
+        </>
+      );
+    }
+
+    case 'wave': {
+      const reading = primaryNumber(value);
+      const samples = rows.map((r) => r.value).filter((v): v is number => typeof v === 'number');
+      const low = Math.min(...samples);
+      const high = Math.max(...samples);
+      const position = reading === undefined || samples.length === 0 ? 0.5 : (reading - low) / (high - low || 1);
+      const phase = Math.max(-50, Math.min(50, (position - 0.5) * 100));
+      const text = reading === undefined ? '—' : formatNumber(reading, 2);
+      return slot(
+        'Waveform',
+        { phase, title: 'SIGNAL', readout: { label: 'READING', value: text } },
+        <Readout label="READING" value={text} />,
+      );
+    }
+
+    case 'plate': {
+      const { tone, label } = statusOf(info, value);
+      return slot('StatusPlate', { tone, label }, <Plate tone={tone} label={label} />);
+    }
+
+    case 'hex': {
+      const { alarm, tone, label } = statusOf(info, value);
+      return slot(
+        'HexField',
+        { mode: alarm ? 'breach' : 'operation', intensity: alarm ? 90 : 40, title: label },
+        <Plate tone={tone} label={label} />,
+      );
+    }
+
+    case 'alert': {
+      const { alarm, tone, label } = statusOf(info, value);
+      return (
+        <>
+          {slot('AlertFlash', { variant: 'alert', open: alarm, word: label }, null)}
+          <Plate tone={tone} label={label} />
+        </>
+      );
+    }
+
     case 'raw':
       return <pre className="retro-raw">{preview(value, null)}</pre>;
+
+    default:
+      return <Plate tone="neutral" label="UNSUPPORTED" />;
   }
 }

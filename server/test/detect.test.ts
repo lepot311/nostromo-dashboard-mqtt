@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { commandPayload, detectType, systemFor } from '../src/detect';
+import {
+  commandPayload,
+  DEFAULT_VISUAL,
+  detectType,
+  numericSample,
+  systemFor,
+  VISUAL_OPTIONS,
+  WIDGET_TYPES,
+} from '../src/detect';
 import { parseTopicFilters } from '../src/config';
 
 describe('detectType', () => {
@@ -86,5 +94,29 @@ describe('parseTopicFilters', () => {
   it('ignores blank entries and falls back to everything', () => {
     expect(parseTopicFilters('zigbee2mqtt/#,,')).toEqual(['zigbee2mqtt/#']);
     expect(parseTopicFilters(' ')).toEqual(['#']);
+  });
+});
+
+describe('visuals', () => {
+  it('uses a default that each widget type actually offers', () => {
+    for (const type of WIDGET_TYPES) {
+      expect(VISUAL_OPTIONS[type]).toContain(DEFAULT_VISUAL[type]);
+    }
+  });
+});
+
+describe('numericSample', () => {
+  it('keeps only numeric fields of a JSON object', () => {
+    expect(numericSample({ temperature: 21.5, humidity: 44, label: 'x' }, '')).toEqual({ temperature: 21.5, humidity: 44 });
+  });
+
+  it('wraps plain numbers as value', () => {
+    expect(numericSample(null, '19.4')).toEqual({ value: 19.4 });
+  });
+
+  it('returns null for text and empty payloads', () => {
+    expect(numericSample(null, 'online')).toBeNull();
+    expect(numericSample(null, '   ')).toBeNull();
+    expect(numericSample({ state: 'ON' }, '')).toBeNull();
   });
 });

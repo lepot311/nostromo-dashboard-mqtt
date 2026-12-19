@@ -10,12 +10,25 @@ import * as esbuild from 'esbuild';
 import { extract } from 'tar';
 import { bus } from './bus';
 import { config } from './config';
-import { libraryQueries, type LibraryRow } from './db';
+import { db, libraryQueries, type LibraryRow } from './db';
 
 const execFileAsync = promisify(execFile);
 
 /** Slots the dashboard renders through. A library fills a slot with one of its exports. */
-export const SLOT_NAMES = ['Shell', 'Switch', 'Meter', 'Progress', 'StatTile', 'StatusPlate'] as const;
+export const SLOT_NAMES = [
+  'Shell',
+  'Switch',
+  'Meter',
+  'Progress',
+  'StatTile',
+  'StatusPlate',
+  'LineChart',
+  'AreaChart',
+  'LevelBars',
+  'Waveform',
+  'HexField',
+  'AlertFlash',
+] as const;
 export type SlotName = (typeof SLOT_NAMES)[number];
 
 const MAX_REGISTRY_ITEMS = 60;
@@ -61,6 +74,19 @@ export function autoSlots(exports: string[]): Partial<Record<SlotName, string>> 
     if (match) slots[slot] = match;
   }
   return slots;
+}
+
+/** Fills in slots for libraries built before a slot existed. Explicit choices always win. */
+export function backfillSlots(): void {
+  const update = db.prepare<[string, string]>('UPDATE libraries SET slots = ? WHERE id = ?');
+  for (const row of libraryQueries.all.all()) {
+    if (row.status !== 'ready') continue;
+    const merged = JSON.stringify({
+      ...autoSlots(JSON.parse(row.exports) as string[]),
+      ...(JSON.parse(row.slots) as Partial<Record<SlotName, string>>),
+    });
+    if (merged !== row.slots) update.run(merged, row.id);
+  }
 }
 
 export function createLibrary(url: string, name?: string): LibraryRow {

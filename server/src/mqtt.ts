@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import mqtt, { type MqttClient } from 'mqtt';
 import { config } from './config';
-import { parsePayload } from './detect';
+import { numericSample, parsePayload } from './detect';
+
+export const HISTORY_LIMIT = 100;
 
 export interface TopicState {
   topic: string;
@@ -10,6 +12,13 @@ export interface TopicState {
   json: unknown;
   lastSeen: number;
   count: number;
+  /** Numeric fields of this message, or null when it had none. */
+  sample: Record<string, number> | null;
+}
+
+export interface HistoryRow {
+  t: number;
+  [field: string]: number;
 }
 
 export interface MqttStatus {
@@ -20,6 +29,7 @@ export interface MqttStatus {
 /** Holds the MQTT connection and the latest value of every topic seen. Emits 'topic' and 'status'. */
 export class MqttService extends EventEmitter {
   readonly topics = new Map<string, TopicState>();
+  readonly history = new Map<string, HistoryRow[]>();
   status: MqttStatus = { connected: false, error: null };
   private client?: MqttClient;
 
@@ -53,14 +63,22 @@ export class MqttService extends EventEmitter {
 
   private onMessage(topic: string, payload: string): void {
     const previous = this.topics.get(topic);
+    const json = parsePayload(payload);
     const state: TopicState = {
       topic,
       payload,
-      json: parsePayload(payload),
+      json,
       lastSeen: Date.now(),
       count: (previous?.count ?? 0) + 1,
+      sample: numericSample(json, payload),
     };
     this.topics.set(topic, state);
+    if (state.sample) {
+      const rows = this.history.get(topic) ?? [];
+      rows.push({ t: state.lastSeen, ...state.sample });
+      if (rows.length > HISTORY_LIMIT) rows.shift();
+      this.history.set(topic, rows);
+    }
     this.emit('topic', state);
   }
 
