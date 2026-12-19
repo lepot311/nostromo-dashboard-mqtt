@@ -34,7 +34,6 @@ export const api = {
   createView: (name: string) => request<{ id: number }>('POST', '/api/views', { name }),
   renameView: (id: number, name: string) => request('PATCH', `/api/views/${id}`, { name }),
   deleteView: (id: number) => request('DELETE', `/api/views/${id}`),
-  generateSystems: () => request<{ id: number }>('POST', '/api/views/generate-systems'),
   createGroup: (viewId: number, name: string) => request('POST', `/api/views/${viewId}/groups`, { name }),
   updateGroup: (id: number, patch: { name?: string; collapsed?: boolean }) =>
     request('PATCH', `/api/groups/${id}`, patch),

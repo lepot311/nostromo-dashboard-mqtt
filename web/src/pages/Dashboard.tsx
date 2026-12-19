@@ -30,10 +30,6 @@ export function Dashboard({ editing }: { editing: boolean }) {
     if (name?.trim()) void run(async () => setActiveViewId((await api.createView(name.trim())).id));
   };
 
-  const generateSystems = () => {
-    void run(async () => setActiveViewId((await api.generateSystems()).id));
-  };
-
   const groupedTopics = new Set(view?.groups.flatMap((g) => g.topics) ?? []);
   const ungrouped = enabled.filter((topic) => !groupedTopics.has(topic));
 
@@ -67,16 +63,13 @@ export function Dashboard({ editing }: { editing: boolean }) {
         <button type="button" className="retro-tab" onClick={createView}>
           + VIEW
         </button>
-        <button type="button" className="retro-tab" onClick={generateSystems} disabled={enabled.length === 0}>
-          GENERATE SYSTEMS
-        </button>
       </nav>
 
       {error && <p className="retro-alert" role="alert">{error}</p>}
 
       {!view && (
         <p className="retro-dim">
-          NO VIEWS CONFIGURED. ENABLE TOPICS IN SETTINGS, THEN GENERATE A SYSTEMS VIEW OR CREATE ONE.
+          NO VIEWS CONFIGURED. CREATE ONE WITH + VIEW.
         </p>
       )}
 

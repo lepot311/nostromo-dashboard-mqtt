@@ -311,28 +311,6 @@ export function registerApi(app: FastifyInstance): void {
     return { ok: true };
   });
 
-  /** Creates a "Systems" view with one group per system that has enabled widgets. */
-  app.post('/api/views/generate-systems', async () => {
-    const enabled = widgetQueries.all.all().filter((row) => row.enabled === 1);
-    const bySystem = new Map<SystemId, string[]>();
-    for (const row of enabled) {
-      const { system } = resolveWidget(row.topic, row);
-      bySystem.set(system, [...(bySystem.get(system) ?? []), row.topic]);
-    }
-    const id = db.transaction(() => {
-      const viewId = Number(insertView.run('Systems', viewQueries.nextViewSort.get()?.next ?? 1).lastInsertRowid);
-      SYSTEMS.forEach((system, sort) => {
-        const topics = bySystem.get(system);
-        if (!topics) return;
-        const groupId = Number(insertGroup.run(viewId, system.toUpperCase(), sort).lastInsertRowid);
-        topics.forEach((topic, index) => insertGroupWidget.run(groupId, topic, index));
-      });
-      return viewId;
-    })();
-    bus.emit('changed');
-    return { id };
-  });
-
   app.post('/api/libraries', async (request) => {
     const body = (request.body ?? {}) as { url?: unknown; name?: unknown };
     const url = requireString(body.url, 'url');
