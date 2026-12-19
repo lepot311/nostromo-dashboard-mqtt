@@ -19,7 +19,7 @@ Open `http://<host-ip>:8080` from any device on the LAN.
 | `MQTT_USERNAME` / `MQTT_PASSWORD` | Broker credentials |
 | `MQTT_CA_FILE` | CA certificate for `mqtts://`, placed in `./data` (mounted at `/data`) |
 | `MQTT_TLS_INSECURE` | `true` skips certificate checks (self-signed brokers) |
-| `MQTT_TOPIC_FILTER` | Subscription filter, default `#` |
+| `MQTT_TOPIC_FILTER` | Comma-separated subscription filters, default `#`. Example: `zigbee2mqtt/#,cctvhome/#` |
 | `HOST_PORT` / `HOST_BIND` | Host port and interface to publish on (default `8080`, `0.0.0.0`) |
 
 All state (enabled topics, titles, views, groups, libraries) lives in `./data/dashboard.db`. Back up that directory.

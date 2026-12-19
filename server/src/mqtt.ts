@@ -35,7 +35,7 @@ export class MqttService extends EventEmitter {
 
     this.client.on('connect', () => {
       this.setStatus(true, null);
-      this.client?.subscribe(config.mqttTopicFilter, (err) => {
+      this.client?.subscribe(config.mqttTopicFilters, (err) => {
         if (err) this.setStatus(false, err.message);
       });
     });

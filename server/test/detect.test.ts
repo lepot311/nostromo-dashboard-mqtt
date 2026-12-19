@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { commandPayload, detectType, systemFor } from '../src/detect';
+import { parseTopicFilters } from '../src/config';
 
 describe('detectType', () => {
   it('detects contact sensors from JSON', () => {
@@ -74,5 +75,16 @@ describe('commandPayload', () => {
   it('sends plain ON/OFF to other devices', () => {
     expect(commandPayload('ON', 'OFF')).toBe('OFF');
     expect(commandPayload(null, 'ON')).toBe('ON');
+  });
+});
+
+describe('parseTopicFilters', () => {
+  it('splits a comma-separated list and trims entries', () => {
+    expect(parseTopicFilters('zigbee2mqtt/#, cctvhome/#')).toEqual(['zigbee2mqtt/#', 'cctvhome/#']);
+  });
+
+  it('ignores blank entries and falls back to everything', () => {
+    expect(parseTopicFilters('zigbee2mqtt/#,,')).toEqual(['zigbee2mqtt/#']);
+    expect(parseTopicFilters(' ')).toEqual(['#']);
   });
 });
