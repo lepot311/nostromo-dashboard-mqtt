@@ -11,6 +11,7 @@ export function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [bulkLibrary, setBulkLibrary] = useState<string>('');
   const [query, setQuery] = useState('');
+  const [enabledFilter, setEnabledFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
 
   if (!state) return <p className="retro-dim">ESTABLISHING LINK…</p>;
 
@@ -33,9 +34,13 @@ export function Settings() {
     });
 
   const needle = query.trim().toLowerCase();
-  const visibleTopics = needle
-    ? state.topics.filter((t) => t.topic.toLowerCase().includes(needle) || (t.title ?? '').toLowerCase().includes(needle))
-    : state.topics;
+  const filtering = needle !== '' || enabledFilter !== 'all';
+  const visibleTopics = state.topics.filter((t) => {
+    if (enabledFilter === 'enabled' && !t.enabled) return false;
+    if (enabledFilter === 'disabled' && t.enabled) return false;
+    if (!needle) return true;
+    return t.topic.toLowerCase().includes(needle) || (t.title ?? '').toLowerCase().includes(needle);
+  });
 
   const chosen = [...selected];
   const bulkEnable = (enabled: boolean) => run(() => Promise.all(chosen.map((topic) => api.updateWidget({ topic, enabled }))));
@@ -67,6 +72,16 @@ export function Settings() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <select
+            className="retro-select"
+            aria-label="Filter by enabled state"
+            value={enabledFilter}
+            onChange={(e) => setEnabledFilter(e.target.value as 'all' | 'enabled' | 'disabled')}
+          >
+            <option value="all">ALL</option>
+            <option value="enabled">ENABLED</option>
+            <option value="disabled">DISABLED</option>
+          </select>
         </header>
         <div className="bulk-bar">
           <span className="retro-dim">{chosen.length} SELECTED</span>
@@ -101,7 +116,7 @@ export function Settings() {
           <p className="retro-dim">NO MESSAGES RECEIVED YET. CHECK THE BROKER SUBSCRIPTION AND TOPIC FILTER.</p>
         )}
 
-        {needle && (
+        {filtering && (
           <p className="retro-dim">
             SHOWING {visibleTopics.length} OF {state.topics.length} TOPICS
           </p>
