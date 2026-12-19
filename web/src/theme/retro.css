@@ -611,3 +611,36 @@ input {
   flex-wrap: wrap;
   gap: 16px;
 }
+
+/* 1979 NOSTROMO: amber phosphor on black, square panels, typewriter-style monospace. */
+:root[data-theme='nostromo'] {
+  --bg: #0a0500;
+  --bg-panel: #140b00;
+  --ink: #ffb000;
+  --ink-dim: #8c5f00;
+  --ink-hot: #ffd27a;
+  --ok: #ffb000;
+  --warn: #ffd27a;
+  --alert: #ff5a1f;
+  --line: #5c3a00;
+  --glow: 0 0 6px rgb(255 176 0 / 0.5);
+  --font-display: 'VT323', ui-monospace, monospace;
+  --font-mono: 'VT323', ui-monospace, monospace;
+}
+
+/* VT323 is a small pixel face; size it up to match the other theme's readability. */
+:root[data-theme='nostromo'] body {
+  font-size: 20px;
+}
+
+:root[data-theme='nostromo'] .retro-tab,
+:root[data-theme='nostromo'] .retro-button,
+:root[data-theme='nostromo'] .retro-select,
+:root[data-theme='nostromo'] .retro-input {
+  clip-path: none;
+  border-radius: 0;
+}
+
+:root[data-theme='nostromo'] .app-title-main {
+  letter-spacing: 0.04em;
+}

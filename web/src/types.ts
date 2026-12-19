@@ -19,6 +19,13 @@ export interface HistoryRow {
   [field: string]: number;
 }
 
+export type Theme = 'station' | 'nostromo';
+
+export const THEME_LABELS: Record<Theme, string> = {
+  station: '80s STATION',
+  nostromo: '1979 NOSTROMO',
+};
+
 export const VISUAL_LABELS: Record<string, string> = {
   toggle: 'TOGGLE',
   stat: 'READOUT',
@@ -84,6 +91,7 @@ export interface AppState {
   libraries: LibraryInfo[];
   widgetTypes: WidgetType[];
   allVisuals: string[];
+  theme: Theme;
   defaultVisuals: Record<WidgetType, string>;
   systems: SystemId[];
   slotNames: SlotName[];

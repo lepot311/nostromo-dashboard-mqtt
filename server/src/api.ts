@@ -82,6 +82,13 @@ function serializeLibrary(row: LibraryRow) {
   };
 }
 
+export const THEMES = ['station', 'nostromo'] as const;
+
+function currentTheme(): string {
+  const row = db.prepare<[string], { value: string }>('SELECT value FROM settings WHERE key = ?').get('theme');
+  return row && (THEMES as readonly string[]).includes(row.value) ? row.value : 'station';
+}
+
 export function snapshot() {
   const widgetRows = new Map(widgetQueries.all.all().map((row) => [row.topic, row]));
   const topicNames = new Set([...mqttService.topics.keys(), ...widgetRows.keys()]);
@@ -131,6 +138,7 @@ export function snapshot() {
     libraries: libraryQueries.all.all().map(serializeLibrary),
     widgetTypes: WIDGET_TYPES,
     allVisuals: ALL_VISUALS,
+    theme: currentTheme(),
     defaultVisuals: DEFAULT_VISUAL,
     systems: SYSTEMS,
     slotNames: SLOT_NAMES,
@@ -154,6 +162,16 @@ export function registerApi(app: FastifyInstance): void {
   });
 
   app.get('/api/state', async () => snapshot());
+
+  app.put('/api/settings/theme', async (request) => {
+    const theme = optionalChoice((request.body as { theme?: unknown })?.theme, THEMES, 'theme');
+    if (!theme) throw badRequest('theme is required');
+    db.prepare(
+      'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    ).run('theme', theme);
+    bus.emit('changed');
+    return { ok: true };
+  });
 
   /** Recent numeric samples for the given topics, oldest first. */
   app.post('/api/history', async (request) => {

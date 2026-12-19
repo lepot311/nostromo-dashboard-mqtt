@@ -3,7 +3,15 @@ import { api, type WidgetPatch } from '../api';
 import { useDashboard } from '../state/DashboardContext';
 import { Toggle } from '../widgets/builtin';
 import { preview } from '../widgets/values';
-import { SYSTEM_LABELS, VISUAL_LABELS, type LibraryInfo, type SlotName, type TopicInfo } from '../types';
+import {
+  SYSTEM_LABELS,
+  THEME_LABELS,
+  VISUAL_LABELS,
+  type LibraryInfo,
+  type SlotName,
+  type Theme,
+  type TopicInfo,
+} from '../types';
 
 export function Settings() {
   const { state, error: linkError, refresh } = useDashboard();
@@ -47,6 +55,25 @@ export function Settings() {
 
   return (
     <div className="settings">
+      <section className="retro-panel">
+        <header className="retro-panel-header">
+          <span className="retro-panel-title">APPEARANCE</span>
+          <select
+            className="retro-select"
+            aria-label="Theme"
+            value={state.theme}
+            onChange={(e) => void run(() => api.setTheme(e.target.value as Theme))}
+          >
+            {(Object.keys(THEME_LABELS) as Theme[]).map((theme) => (
+              <option key={theme} value={theme}>
+                {THEME_LABELS[theme]}
+              </option>
+            ))}
+          </select>
+        </header>
+        <p className="retro-dim">THE THEME IS SHARED BY EVERY DEVICE THAT OPENS THIS DASHBOARD.</p>
+      </section>
+
       <section className="retro-panel">
         <header className="retro-panel-header">
           <span className="retro-panel-title">MQTT LINK</span>

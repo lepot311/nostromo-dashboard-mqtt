@@ -1,4 +1,4 @@
-import type { AppState, HistoryRow, SlotName } from './types';
+import type { AppState, HistoryRow, SlotName, Theme } from './types';
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
@@ -28,6 +28,7 @@ export const api = {
   assignLibrary: (topics: string[], libraryId: string | null) =>
     request('POST', '/api/widgets/bulk', { topics, libraryId }),
   command: (topic: string, state: 'ON' | 'OFF') => request('POST', '/api/command', { topic, state }),
+  setTheme: (theme: Theme) => request('PUT', '/api/settings/theme', { theme }),
   history: (topics: string[]) => request<Record<string, HistoryRow[]>>('POST', '/api/history', { topics }),
 
   createView: (name: string) => request<{ id: number }>('POST', '/api/views', { name }),
