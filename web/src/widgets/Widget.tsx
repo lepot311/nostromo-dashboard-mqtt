@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useDashboard } from '../state/DashboardContext';
 import type { SlotName, TopicInfo } from '../types';
-import { SYSTEM_LABELS } from '../types';
 import type { SlotProps } from '../libs/slots';
 import { Plate, Readout, Sparkline, Toggle, type PlateTone } from './builtin';
 import { formatNumber, isActive, isClosed, isOn, isOnline, numberOf, primaryNumber, preview } from './values';
@@ -23,7 +22,6 @@ export function WidgetPanel({ topic, children }: { topic: string; children?: Rea
     <section className={`retro-panel widget widget-${info.type}`} aria-label={info.title ?? topic}>
       <header className="retro-panel-header">
         <span className="retro-panel-title">{info.title ?? topic}</span>
-        <span className="retro-panel-system">{SYSTEM_LABELS[info.system]}</span>
       </header>
       {renderSlot(topic, 'Shell', { children: body }) ?? body}
       <footer className="retro-panel-footer">

@@ -201,13 +201,6 @@ input {
   overflow-wrap: anywhere;
 }
 
-.retro-panel-system {
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--ink-hot);
-  letter-spacing: 0.2em;
-}
-
 .retro-panel-body {
   display: flex;
   flex-direction: column;
