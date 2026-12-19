@@ -113,10 +113,16 @@ export function snapshot() {
     };
   });
 
-  const groupTopics = new Map<number, string[]>();
-  for (const { group_id, topic } of viewQueries.groupWidgets.all()) {
-    groupTopics.set(group_id, [...(groupTopics.get(group_id) ?? []), topic]);
+  // Each group's widgets as rows, in layout order. Rows are numbered from the stored row index.
+  const groupRows = new Map<number, string[][]>();
+  for (const { group_id, topic, row } of viewQueries.groupWidgets.all()) {
+    const rows = groupRows.get(group_id) ?? [];
+    while (rows.length <= row) rows.push([]);
+    rows[row].push(topic);
+    groupRows.set(group_id, rows);
   }
+  // Row numbers can skip after moves; drop the empty rows once every widget is placed.
+  for (const [groupId, rows] of groupRows) groupRows.set(groupId, rows.filter((r) => r.length > 0));
   const groups = viewQueries.groups.all();
   const views = viewQueries.views.all().map((view) => ({
     id: view.id,
@@ -127,7 +133,8 @@ export function snapshot() {
         id: group.id,
         name: group.name,
         collapsed: group.collapsed === 1,
-        topics: groupTopics.get(group.id) ?? [],
+        rows: groupRows.get(group.id) ?? [],
+        topics: (groupRows.get(group.id) ?? []).flat(),
       })),
   }));
 
@@ -147,8 +154,8 @@ export function snapshot() {
 
 const insertView = db.prepare<[string, number]>('INSERT INTO views (name, sort) VALUES (?, ?)');
 const insertGroup = db.prepare<[number, string, number]>('INSERT INTO groups (view_id, name, sort) VALUES (?, ?, ?)');
-const insertGroupWidget = db.prepare<[number, string, number]>(
-  'INSERT INTO group_widgets (group_id, topic, sort) VALUES (?, ?, ?)',
+const insertGroupWidget = db.prepare<[number, string, number, number]>(
+  'INSERT INTO group_widgets (group_id, topic, row, sort) VALUES (?, ?, ?, ?)',
 );
 const setLibraryDefault = db.prepare<[number, string]>('UPDATE libraries SET is_default = ? WHERE id = ?');
 const updateLibrary = db.prepare<[string, string, string]>('UPDATE libraries SET name = ?, slots = ? WHERE id = ?');
@@ -295,17 +302,21 @@ export function registerApi(app: FastifyInstance): void {
     return { ok: true };
   });
 
-  /** Replaces a group's widgets and their order. */
-  app.put<{ Params: { id: string } }>('/api/groups/:id/widgets', async (request) => {
+  /** Replaces a group's layout: rows of widgets, each row ordered left to right. */
+  app.put<{ Params: { id: string } }>('/api/groups/:id/layout', async (request) => {
     const groupId = Number(request.params.id);
     if (!viewQueries.group.get(groupId)) throw new HttpError(404, 'Group not found');
-    const topics = (request.body as { topics?: unknown })?.topics;
-    if (!Array.isArray(topics) || topics.some((t) => typeof t !== 'string')) {
-      throw badRequest('topics must be an array of strings');
+    const rows = (request.body as { rows?: unknown })?.rows;
+    if (!Array.isArray(rows) || rows.some((row) => !Array.isArray(row) || row.some((t) => typeof t !== 'string'))) {
+      throw badRequest('rows must be an array of arrays of strings');
     }
+    const flat = (rows as string[][]).flat();
+    if (new Set(flat).size !== flat.length) throw badRequest('a widget can appear only once in a group');
     db.transaction(() => {
       db.prepare('DELETE FROM group_widgets WHERE group_id = ?').run(groupId);
-      (topics as string[]).forEach((topic, index) => insertGroupWidget.run(groupId, topic, index));
+      (rows as string[][]).forEach((row, rowIndex) =>
+        row.forEach((topic, sort) => insertGroupWidget.run(groupId, topic, rowIndex, sort)),
+      );
     })();
     bus.emit('changed');
     return { ok: true };

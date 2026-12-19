@@ -38,7 +38,7 @@ export const api = {
   updateGroup: (id: number, patch: { name?: string; collapsed?: boolean }) =>
     request('PATCH', `/api/groups/${id}`, patch),
   deleteGroup: (id: number) => request('DELETE', `/api/groups/${id}`),
-  setGroupTopics: (id: number, topics: string[]) => request('PUT', `/api/groups/${id}/widgets`, { topics }),
+  setGroupRows: (id: number, rows: string[][]) => request('PUT', `/api/groups/${id}/layout`, { rows }),
 
   addLibrary: (url: string, name?: string) => request('POST', '/api/libraries', { url, name }),
   updateLibrary: (id: string, patch: { name?: string; isDefault?: boolean; slots?: Partial<Record<SlotName, string | null>> }) =>

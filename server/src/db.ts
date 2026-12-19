@@ -77,6 +77,11 @@ if (!db.prepare<[], { name: string }>('PRAGMA table_info(widgets)').all().some((
   db.exec('ALTER TABLE widgets ADD COLUMN visual TEXT');
 }
 
+// Databases created before rows existed keep each group's widgets in one row, in their saved order.
+if (!db.prepare<[], { name: string }>('PRAGMA table_info(group_widgets)').all().some((c) => c.name === 'row')) {
+  db.exec('ALTER TABLE group_widgets ADD COLUMN row INTEGER NOT NULL DEFAULT 0');
+}
+
 export interface WidgetRow {
   topic: string;
   enabled: number;
@@ -135,11 +140,8 @@ export const viewQueries = {
   view: db.prepare<[number], ViewRow>('SELECT * FROM views WHERE id = ?'),
   groups: db.prepare<[], GroupRow>('SELECT * FROM groups ORDER BY sort, id'),
   group: db.prepare<[number], GroupRow>('SELECT * FROM groups WHERE id = ?'),
-  groupTopics: db.prepare<[number], { topic: string }>(
-    'SELECT topic FROM group_widgets WHERE group_id = ? ORDER BY sort',
-  ),
-  groupWidgets: db.prepare<[], { group_id: number; topic: string }>(
-    'SELECT group_id, topic FROM group_widgets ORDER BY group_id, sort',
+  groupWidgets: db.prepare<[], { group_id: number; topic: string; row: number }>(
+    'SELECT group_id, topic, row FROM group_widgets ORDER BY group_id, row, sort',
   ),
   nextViewSort: db.prepare<[], { next: number }>('SELECT COALESCE(MAX(sort), 0) + 1 AS next FROM views'),
   nextGroupSort: db.prepare<[number], { next: number }>(

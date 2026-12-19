@@ -644,3 +644,143 @@ input {
 :root[data-theme='nostromo'] .app-title-main {
   letter-spacing: 0.04em;
 }
+
+/* Groups are rows of widgets. Rows wrap on narrow screens. */
+.group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.widget-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.widget-cell {
+  position: relative;
+  flex: 0 0 280px;
+  width: 280px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.widget-cell.is-dragging {
+  opacity: 0.8;
+  z-index: 5;
+}
+
+.widget-cell.is-editing .retro-panel-header {
+  padding-right: 48px;
+}
+
+/* Drag handle: a 44px touch target in the top-right of each widget in edit mode. */
+.drag-handle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* Drop indicators: a line where the widget will land. */
+.widget-cell.hint-above::before,
+.widget-cell.hint-below::after,
+.widget-cell.hint-before::before,
+.widget-cell.hint-after::after {
+  content: '';
+  position: absolute;
+  background: var(--ink);
+  box-shadow: var(--glow);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.widget-cell.hint-above::before {
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 3px;
+}
+
+.widget-cell.hint-below::after {
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  height: 3px;
+}
+
+.widget-cell.hint-before::before {
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 3px;
+}
+
+.widget-cell.hint-after::after {
+  top: 0;
+  bottom: 0;
+  right: -8px;
+  width: 3px;
+}
+
+/* Gaps between rows only exist in edit mode. */
+.row-gap {
+  height: 14px;
+  margin: 2px 0;
+  border: 1px dashed transparent;
+}
+
+.row-gap.is-over {
+  border-color: var(--ink);
+  background: rgb(125 255 178 / 0.08);
+}
+
+.group-end-drop {
+  margin-top: 6px;
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--line);
+  color: var(--ink-dim);
+  font-size: 13px;
+  letter-spacing: 0.15em;
+}
+
+.group-end-drop.is-over {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.ungrouped-drop {
+  min-height: var(--touch);
+}
+
+.ungrouped-drop.is-over {
+  outline: 1px dashed var(--ink);
+  outline-offset: 4px;
+}
+
+/* Strips beside widgets in a row, for inserting between widgets. Only exist in edit mode. */
+.slot-drop {
+  flex: 0 0 16px;
+  align-self: stretch;
+  border: 1px dashed transparent;
+}
+
+.slot-drop.is-over {
+  border-color: var(--ink);
+  background: rgb(125 255 178 / 0.08);
+}

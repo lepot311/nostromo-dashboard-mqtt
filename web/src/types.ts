@@ -62,6 +62,9 @@ export interface GroupInfo {
   id: number;
   name: string;
   collapsed: boolean;
+  /** Widgets in layout order: each inner array is one row, left to right. */
+  rows: string[][];
+  /** Every widget in the group, flattened from rows. */
   topics: string[];
 }
 
