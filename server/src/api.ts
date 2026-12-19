@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { bus } from './bus';
 import {
   db,
+  history,
   libraryQueries,
   viewQueries,
   widgetQueries,
@@ -160,9 +161,7 @@ export function registerApi(app: FastifyInstance): void {
     if (!Array.isArray(topics) || topics.some((t) => typeof t !== 'string')) {
       throw badRequest('topics must be an array of strings');
     }
-    return Object.fromEntries(
-      (topics as string[]).map((topic) => [topic, mqttService.history.get(topic) ?? []]),
-    );
+    return history.read(topics as string[]);
   });
 
   app.put('/api/widgets', async (request) => {

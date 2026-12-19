@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import { registerApi } from './api';
 import { bus } from './bus';
 import { config } from './config';
+import { history } from './db';
 import { backfillSlots } from './libraries';
 import { mqttService, type MqttStatus, type TopicState } from './mqtt';
 
@@ -47,6 +48,15 @@ if (existsSync(config.webDist)) {
 
 backfillSlots();
 mqttService.start();
+history.start();
+
+// Write any queued samples before the container stops.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    history.stop();
+    process.exit(0);
+  });
+}
 
 // Inside the container we listen on every interface. Compose decides which host address is published.
 await app.listen({ port: config.port, host: '0.0.0.0' });

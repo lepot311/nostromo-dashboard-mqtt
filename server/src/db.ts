@@ -2,12 +2,21 @@ import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from './config';
+import { HistoryStore, SAMPLES_SCHEMA } from './history';
 
 mkdirSync(config.dataDir, { recursive: true });
 
 export const db = new Database(join(config.dataDir, 'dashboard.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
+
+// Pruned history leaves free pages; incremental vacuum returns them to the filesystem.
+if (db.pragma('auto_vacuum', { simple: true }) !== 2) {
+  db.pragma('auto_vacuum = INCREMENTAL');
+  db.exec('VACUUM');
+}
+
+db.exec(SAMPLES_SCHEMA);
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS libraries (
@@ -152,3 +161,5 @@ export const libraryQueries = {
   delete: db.prepare('DELETE FROM libraries WHERE id = ?'),
   clearDefault: db.prepare('UPDATE libraries SET is_default = 0'),
 };
+
+export const history = new HistoryStore(db);
