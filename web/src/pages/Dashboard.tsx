@@ -246,11 +246,13 @@ function ExpandedWidget({ topic, onClose }: { topic: string; onClose: () => void
     window.addEventListener('keydown', onKey);
     document.addEventListener('fullscreenchange', onFullscreenChange);
     // Needs the tap that opened the widget as its user gesture; browsers that refuse it still get the full window.
-    document.documentElement.requestFullscreen?.().catch(() => undefined);
+    // A page already in fullscreen stays in it when the widget closes, so only leave what this widget entered.
+    const entered = !document.fullscreenElement;
+    if (entered) document.documentElement.requestFullscreen?.().catch(() => undefined);
     return () => {
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
-      if (document.fullscreenElement) void document.exitFullscreen();
+      if (entered && document.fullscreenElement) void document.exitFullscreen();
     };
   }, []);
 
