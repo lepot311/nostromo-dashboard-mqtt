@@ -1,6 +1,9 @@
-import { createReadStream, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { bus } from './bus';
+import { config } from './config';
 import {
   db,
   history,
@@ -114,6 +117,18 @@ function serializeLibrary(row: LibraryRow) {
 
 
 
+/**
+ * Identifies the frontend this server is serving. Each build gives its page new asset names, so the hash of
+ * the page changes with the build; open browsers compare it to decide when to reload.
+ */
+const BUILD_ID = (() => {
+  try {
+    return createHash('sha1').update(readFileSync(join(config.webDist, 'index.html'))).digest('hex').slice(0, 12);
+  } catch {
+    return 'api-only';
+  }
+})();
+
 export function snapshot() {
   const widgetRows = new Map(widgetQueries.all.all().map((row) => [row.topic, row]));
   const topicNames = new Set([...mqttService.topics.keys(), ...widgetRows.keys()]);
@@ -164,6 +179,7 @@ export function snapshot() {
   });
 
   return {
+    build: BUILD_ID,
     mqtt: mqttService.status,
     topics,
     views,

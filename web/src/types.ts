@@ -103,6 +103,8 @@ export interface LibraryInfo {
 }
 
 export interface AppState {
+  /** Identifies the frontend build the server is serving. */
+  build: string;
   mqtt: { connected: boolean; error: string | null };
   topics: TopicInfo[];
   views: ViewInfo[];

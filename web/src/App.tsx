@@ -5,6 +5,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Settings } from './pages/Settings';
 import { MapPage } from './pages/Map';
 import { FeedPage } from './pages/Feed';
+import { Heartbeat } from './ui/Heartbeat';
 import { UiButton, UiTabs } from './ui/kit';
 import type { Theme } from './types';
 
@@ -71,6 +72,7 @@ function Shell() {
           <span className="app-title-main">{state?.appTitle ?? TITLE.main}</span>
           <span className="app-title-sub">{TITLE.sub}</span>
         </div>
+        <Heartbeat />
         {page === 'dashboard' && state && (
           <nav className="header-views" aria-label="Views">
             <UiTabs
@@ -81,7 +83,6 @@ function Shell() {
             />
           </nav>
         )}
-        {page !== 'dashboard' && <span className="header-spacer" />}
         <UiButton
           variant="tab"
           className={linked ? 'header-status' : 'header-status is-alert'}

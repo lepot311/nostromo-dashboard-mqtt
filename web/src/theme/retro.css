@@ -1068,7 +1068,7 @@ input {
 
 .header-views {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
@@ -1076,8 +1076,50 @@ input {
   min-width: 0;
 }
 
-.header-spacer {
-  flex: 1;
+.header-heartbeat {
+  position: relative;
+  flex: 1 1 160px;
+  min-width: 120px;
+  height: var(--touch);
+  max-width: 420px;
+}
+
+.header-heartbeat svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.heartbeat-base {
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.heartbeat-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(var(--glow));
+}
+
+/* The head: a dot at the newest sample that pulses. */
+.heartbeat-head {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--ink-hot);
+  box-shadow: 0 0 8px var(--ink-hot);
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heartbeat-head {
+    animation: none;
+  }
 }
 
 .header-status {

@@ -1,4 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react';
 import { api } from '../api';
 import { useLibraryModules, type LibraryModule } from '../libs/loader';
 import { renderSlotComponent, type SlotProps } from '../libs/slots';
@@ -13,6 +23,8 @@ interface DashboardContextValue {
   activity: Record<string, number>;
   /** Recent MQTT messages of every topic, newest first. */
   feed: FeedMessage[];
+  /** Running count of MQTT messages received. A ref, so counting does not re-render the app. */
+  messageCount: MutableRefObject<number>;
   /** Recent numeric samples for a topic, oldest first. */
   historyOf: (name: string) => HistoryRow[];
   /** Latest value for a topic: live over WebSocket when available, otherwise the last snapshot. */
@@ -51,12 +63,20 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [history, setHistory] = useState<Record<string, HistoryRow[]>>({});
   const [activity, setActivity] = useState<Record<string, number>>({});
   const [feed, setFeed] = useState<FeedMessage[]>([]);
+  const messageCount = useRef(0);
+  // The frontend build this page was loaded from. A different one on the server means the code has changed.
+  const loadedBuild = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const modules = useLibraryModules(state?.libraries ?? []);
 
   const refresh = useCallback(async () => {
     try {
       const next = await api.state();
+      if (loadedBuild.current === null) loadedBuild.current = next.build;
+      if (next.build !== loadedBuild.current) {
+        window.location.reload();
+        return;
+      }
       setState(next);
       setHistory(await api.history(next.topics.filter((t) => t.enabled).map((t) => t.topic)));
       setError(null);
@@ -72,6 +92,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
     const connect = () => {
       socket = new WebSocket(wsUrl());
+      // Refresh on every (re)connect: after a server restart, this is how a page learns the build changed.
+      socket.onopen = () => void refresh();
       socket.onmessage = (event) => {
         const message = JSON.parse(event.data as string) as {
           type: string;
@@ -82,6 +104,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           sample?: Record<string, number> | null;
         };
         if (message.type === 'topic' && message.topic) {
+          messageCount.current += 1;
           const value = message.json ?? message.payload;
           setLive((previous) => ({ ...previous, [message.topic!]: value }));
           setActivity((previous) => ({ ...previous, [message.topic!]: Date.now() }));
@@ -165,8 +188,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<DashboardContextValue>(
-    () => ({ state, error, refresh, topic, activity, feed, historyOf, valueOf, command, renderSlot, libraryComponent }),
-    [state, error, refresh, topic, activity, feed, historyOf, valueOf, command, renderSlot, libraryComponent],
+    () => ({ state, error, refresh, topic, activity, feed, messageCount, historyOf, valueOf, command, renderSlot, libraryComponent }),
+    [state, error, refresh, topic, activity, feed, messageCount, historyOf, valueOf, command, renderSlot, libraryComponent],
   );
 
   return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;
