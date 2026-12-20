@@ -1,7 +1,9 @@
 import type Database from 'better-sqlite3';
 
-/** Readings returned to charts for each topic. */
-export const HISTORY_LIMIT = 100;
+/** How far back charts reach. */
+export const HISTORY_WINDOW_MS = 12 * 60 * 60 * 1000;
+/** Most points returned to a chart for each topic. Longer windows are thinned to this. */
+export const HISTORY_POINTS = 200;
 /** Readings older than this are pruned. */
 export const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -40,7 +42,7 @@ export class HistoryStore {
 
   constructor(private readonly db: Database.Database) {
     this.insert = db.prepare('INSERT OR REPLACE INTO samples (topic, t, data) VALUES (?, ?, ?)');
-    this.select = db.prepare('SELECT t, data FROM samples WHERE topic = ? ORDER BY t DESC LIMIT ?');
+    this.select = db.prepare('SELECT t, data FROM samples WHERE topic = ? AND t >= ? ORDER BY t ASC');
     this.prune = db.prepare('DELETE FROM samples WHERE t < ?');
   }
 
@@ -59,12 +61,13 @@ export class HistoryStore {
     })();
   }
 
-  /** Most recent readings per topic, oldest first. */
+  /** Readings from the last window per topic, oldest first, thinned to at most HISTORY_POINTS. */
   read(topics: string[]): Record<string, HistoryRow[]> {
+    const since = Date.now() - HISTORY_WINDOW_MS;
     return Object.fromEntries(
       topics.map((topic) => {
-        const rows = this.select.all(topic, HISTORY_LIMIT).reverse();
-        return [topic, rows.map((row) => ({ t: row.t, ...(JSON.parse(row.data) as Record<string, number>) }))];
+        const rows = this.select.all(topic, since).map((row) => ({ t: row.t, ...(JSON.parse(row.data) as Record<string, number>) }));
+        return [topic, thin(rows, HISTORY_POINTS)];
       }),
     );
   }
@@ -88,4 +91,21 @@ export class HistoryStore {
     this.timers = [];
     this.flush();
   }
+}
+
+/**
+ * Thins readings to at most `points`, keeping the first and last reading of each slice of time, so a
+ * state change still shows as a step. Shorter lists pass through unchanged.
+ */
+export function thin(rows: HistoryRow[], points: number): HistoryRow[] {
+  if (rows.length <= points) return rows;
+  const slices = Math.floor(points / 2);
+  const size = Math.ceil(rows.length / slices);
+  const kept: HistoryRow[] = [];
+  for (let start = 0; start < rows.length; start += size) {
+    const end = Math.min(start + size, rows.length) - 1;
+    kept.push(rows[start]);
+    if (end > start) kept.push(rows[end]);
+  }
+  return kept;
 }

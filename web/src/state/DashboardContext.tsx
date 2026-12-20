@@ -26,8 +26,10 @@ interface DashboardContextValue {
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
 
-// Matches the server's history limit, so live appends and fetched history agree.
-const HISTORY_LIMIT = 100;
+// Live readings older than the chart window are dropped, so the charts keep the same span as fetched history.
+const HISTORY_WINDOW_MS = 12 * 60 * 60 * 1000;
+// Upper bound on live readings kept per topic, so a busy topic can't grow without limit.
+const HISTORY_CAP = 2000;
 const NO_HISTORY: HistoryRow[] = [];
 // How many messages the browser keeps for the message feed.
 const FEED_LIMIT = 500;
@@ -91,7 +93,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             const row: HistoryRow = { t: message.lastSeen, ...message.sample };
             setHistory((previous) => ({
               ...previous,
-              [message.topic!]: [...(previous[message.topic!] ?? []), row].slice(-HISTORY_LIMIT),
+              [message.topic!]: [...(previous[message.topic!] ?? []), row]
+                .filter((r) => r.t >= Date.now() - HISTORY_WINDOW_MS)
+                .slice(-HISTORY_CAP),
             }));
           }
         } else if (message.type === 'changed' || message.type === 'status') {
