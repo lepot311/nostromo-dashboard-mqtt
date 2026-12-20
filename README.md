@@ -4,8 +4,9 @@ A LAN-only web dashboard for an MQTT broker. Every enabled topic becomes a widge
 
 ## Run it
 
+Set the variables in the [Configuration](#configuration) table in the environment that runs `docker compose`, such as your runner's variable settings or an exported shell. The project reads no `.env` file.
+
 ```sh
-cp .env.example .env     # set MQTT_URL, MQTT_USERNAME, MQTT_PASSWORD
 docker compose up -d --build
 ```
 

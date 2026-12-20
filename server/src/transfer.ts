@@ -4,7 +4,7 @@ import { db, libraryQueries, systemQueries, viewQueries, widgetQueries } from '.
 import { createLibrary, libraryBuild, SLOT_NAMES, type SlotName } from './libraries';
 import { readSetting, readText, THEMES, TOPIC_POSITIONS, WIDGET_FRAMES, writeSetting } from './settings';
 
-/** The customizations a dashboard keeps, as a file. MQTT credentials stay in .env and are not included. */
+/** The customizations a dashboard keeps, as a file. MQTT credentials come from environment variables and are not included. */
 export interface ConfigFile {
   format: 'dashboard-config';
   version: 1;

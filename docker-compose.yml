@@ -3,11 +3,15 @@ services:
     build: .
     image: mqtt-dashboard:local
     restart: unless-stopped
-    env_file:
-      - path: .env
-        required: false
     environment:
       DATA_DIR: /data
+      # MQTT settings are passed through from the shell that runs docker compose. Export them there.
+      MQTT_URL:
+      MQTT_USERNAME:
+      MQTT_PASSWORD:
+      MQTT_TOPIC_FILTER:
+      MQTT_CA_FILE:
+      MQTT_TLS_INSECURE:
     ports:
       # Published on the LAN only. Set HOST_BIND to a LAN interface address to narrow it further.
       - "${HOST_BIND:-0.0.0.0}:${HOST_PORT:-8080}:8080"
