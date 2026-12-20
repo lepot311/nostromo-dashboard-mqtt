@@ -160,7 +160,6 @@ export function Dashboard({ editing }: { editing: boolean }) {
         {view && (
           <>
             <div className="view-actions">
-              <span className="ui-dim">VIEW // {view.name.toUpperCase()}</span>
               {state.systems.map((system) => (
                 <UiButton
                   key={system.id}
