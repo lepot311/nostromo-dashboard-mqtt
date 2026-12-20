@@ -63,20 +63,15 @@ export interface TopicInfo {
   system: SystemId;
 }
 
-export interface GroupInfo {
-  id: number;
-  name: string;
-  collapsed: boolean;
-  /** Widgets in layout order: each inner array is one row, left to right. */
-  rows: string[][];
-  /** Every widget in the group, flattened from rows. */
-  topics: string[];
-}
-
 export interface ViewInfo {
   id: number;
   name: string;
-  groups: GroupInfo[];
+  /** The systems whose widgets this view shows. */
+  systems: SystemId[];
+  /** Widgets shown in this view, in layout order: each inner array is one row, left to right. */
+  rows: string[][];
+  /** Every widget shown in this view, flattened from rows. */
+  topics: string[];
 }
 
 export interface LibraryInfo {
@@ -102,6 +97,7 @@ export interface AppState {
   theme: Theme;
   topicPosition: TopicPosition;
   widgetFrame: WidgetFrame;
+  appTitle: string;
   defaultVisuals: Record<WidgetType, string>;
   systems: SystemId[];
   slotNames: SlotName[];

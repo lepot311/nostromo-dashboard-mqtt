@@ -93,6 +93,12 @@ function readSetting<T extends string>(key: string, allowed: readonly T[], fallb
   return row && (allowed as readonly string[]).includes(row.value) ? (row.value as T) : fallback;
 }
 
+/** A server-wide text setting, falling back when unset or blank. */
+function readText(key: string, fallback: string): string {
+  const row = db.prepare<[string], { value: string }>('SELECT value FROM settings WHERE key = ?').get(key);
+  return row?.value.trim() ? row.value : fallback;
+}
+
 function writeSetting(key: string, value: string): void {
   db.prepare(
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
@@ -124,30 +130,30 @@ export function snapshot() {
     };
   });
 
-  // Each group's widgets as rows, in layout order. Rows are numbered from the stored row index.
-  const groupRows = new Map<number, string[][]>();
-  for (const { group_id, topic, row } of viewQueries.groupWidgets.all()) {
-    const rows = groupRows.get(group_id) ?? [];
-    while (rows.length <= row) rows.push([]);
-    rows[row].push(topic);
-    groupRows.set(group_id, rows);
+  // Each view shows the enabled widgets whose system it lists. Its saved rows set their order; any shown
+  // widget without a saved place goes in a row at the end.
+  const shown = new Map(topics.map((t) => [t.topic, t]));
+  const layouts = new Map<number, { topic: string; row: number }[]>();
+  for (const { view_id, topic, row } of viewQueries.layouts.all()) {
+    layouts.set(view_id, [...(layouts.get(view_id) ?? []), { topic, row }]);
   }
-  // Row numbers can skip after moves; drop the empty rows once every widget is placed.
-  for (const [groupId, rows] of groupRows) groupRows.set(groupId, rows.filter((r) => r.length > 0));
-  const groups = viewQueries.groups.all();
-  const views = viewQueries.views.all().map((view) => ({
-    id: view.id,
-    name: view.name,
-    groups: groups
-      .filter((group) => group.view_id === view.id)
-      .map((group) => ({
-        id: group.id,
-        name: group.name,
-        collapsed: group.collapsed === 1,
-        rows: groupRows.get(group.id) ?? [],
-        topics: (groupRows.get(group.id) ?? []).flat(),
-      })),
-  }));
+  const views = viewQueries.views.all().map((view) => {
+    const systems: string[] = JSON.parse(view.systems);
+    const isShown = (topic: string) => {
+      const info = shown.get(topic);
+      return !!info && info.enabled && systems.includes(info.system);
+    };
+    const placed = layouts.get(view.id) ?? [];
+    const byRow = new Map<number, string[]>();
+    for (const { topic, row } of placed) {
+      if (isShown(topic)) byRow.set(row, [...(byRow.get(row) ?? []), topic]);
+    }
+    const rows = [...byRow.keys()].sort((a, b) => a - b).map((row) => byRow.get(row) ?? []);
+    const placedTopics = new Set(placed.map((p) => p.topic));
+    const unplaced = topics.filter((t) => isShown(t.topic) && !placedTopics.has(t.topic)).map((t) => t.topic);
+    if (unplaced.length > 0) rows.push(unplaced);
+    return { id: view.id, name: view.name, systems, rows, topics: rows.flat() };
+  });
 
   return {
     mqtt: mqttService.status,
@@ -159,6 +165,7 @@ export function snapshot() {
     theme: readSetting('theme', THEMES, 'station'),
     topicPosition: readSetting('topicPosition', TOPIC_POSITIONS, 'top'),
     widgetFrame: readSetting('widgetFrame', WIDGET_FRAMES, 'framed'),
+    appTitle: readText('appTitle', 'STATION'),
     defaultVisuals: DEFAULT_VISUAL,
     systems: SYSTEMS,
     slotNames: SLOT_NAMES,
@@ -166,9 +173,8 @@ export function snapshot() {
 }
 
 const insertView = db.prepare<[string, number]>('INSERT INTO views (name, sort) VALUES (?, ?)');
-const insertGroup = db.prepare<[number, string, number]>('INSERT INTO groups (view_id, name, sort) VALUES (?, ?, ?)');
-const insertGroupWidget = db.prepare<[number, string, number, number]>(
-  'INSERT INTO group_widgets (group_id, topic, row, sort) VALUES (?, ?, ?, ?)',
+const insertViewWidget = db.prepare<[number, string, number, number]>(
+  'INSERT INTO view_widgets (view_id, topic, row, sort) VALUES (?, ?, ?, ?)',
 );
 const setLibraryDefault = db.prepare<[number, string]>('UPDATE libraries SET is_default = ? WHERE id = ?');
 const updateLibrary = db.prepare<[string, string, string]>('UPDATE libraries SET name = ?, slots = ? WHERE id = ?');
@@ -187,6 +193,13 @@ export function registerApi(app: FastifyInstance): void {
     const theme = optionalChoice((request.body as { theme?: unknown })?.theme, THEMES, 'theme');
     if (!theme) throw badRequest('theme is required');
     writeSetting('theme', theme);
+    return { ok: true };
+  });
+
+  app.put('/api/settings/app-title', async (request) => {
+    const title = requireString((request.body as { title?: unknown })?.title, 'title');
+    if (title.length > 40) throw badRequest('title must be 40 characters or fewer');
+    writeSetting('appTitle', title);
     return { ok: true };
   });
 
@@ -286,9 +299,20 @@ export function registerApi(app: FastifyInstance): void {
     return { id };
   });
 
+  /** Renames a view and/or sets the systems whose widgets it shows. */
   app.patch<{ Params: { id: string } }>('/api/views/:id', async (request) => {
-    const name = requireString((request.body as { name?: unknown })?.name, 'name');
-    db.prepare('UPDATE views SET name = ? WHERE id = ?').run(name, Number(request.params.id));
+    const view = viewQueries.view.get(Number(request.params.id));
+    if (!view) throw new HttpError(404, 'View not found');
+    const body = (request.body ?? {}) as { name?: unknown; systems?: unknown };
+    const name = body.name === undefined ? view.name : requireString(body.name, 'name');
+    let systems = view.systems;
+    if (body.systems !== undefined) {
+      if (!Array.isArray(body.systems) || body.systems.some((s) => !(SYSTEMS as readonly string[]).includes(s as string))) {
+        throw badRequest(`systems must be a list of ${SYSTEMS.join(', ')}`);
+      }
+      systems = JSON.stringify([...new Set(body.systems as string[])]);
+    }
+    db.prepare('UPDATE views SET name = ?, systems = ? WHERE id = ?').run(name, systems, view.id);
     bus.emit('changed');
     return { ok: true };
   });
@@ -299,47 +323,20 @@ export function registerApi(app: FastifyInstance): void {
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string } }>('/api/views/:id/groups', async (request) => {
+  /** Replaces a view's saved layout: rows of widgets, each row ordered left to right. */
+  app.put<{ Params: { id: string } }>('/api/views/:id/layout', async (request) => {
     const viewId = Number(request.params.id);
     if (!viewQueries.view.get(viewId)) throw new HttpError(404, 'View not found');
-    const name = requireString((request.body as { name?: unknown })?.name, 'name');
-    const next = viewQueries.nextGroupSort.get(viewId)?.next ?? 1;
-    const id = Number(insertGroup.run(viewId, name, next).lastInsertRowid);
-    bus.emit('changed');
-    return { id };
-  });
-
-  app.patch<{ Params: { id: string } }>('/api/groups/:id', async (request) => {
-    const body = (request.body ?? {}) as { name?: unknown; collapsed?: unknown };
-    const group = viewQueries.group.get(Number(request.params.id));
-    if (!group) throw new HttpError(404, 'Group not found');
-    const name = body.name === undefined ? group.name : requireString(body.name, 'name');
-    const collapsed = body.collapsed === undefined ? group.collapsed : body.collapsed ? 1 : 0;
-    db.prepare('UPDATE groups SET name = ?, collapsed = ? WHERE id = ?').run(name, collapsed, group.id);
-    bus.emit('changed');
-    return { ok: true };
-  });
-
-  app.delete<{ Params: { id: string } }>('/api/groups/:id', async (request) => {
-    db.prepare('DELETE FROM groups WHERE id = ?').run(Number(request.params.id));
-    bus.emit('changed');
-    return { ok: true };
-  });
-
-  /** Replaces a group's layout: rows of widgets, each row ordered left to right. */
-  app.put<{ Params: { id: string } }>('/api/groups/:id/layout', async (request) => {
-    const groupId = Number(request.params.id);
-    if (!viewQueries.group.get(groupId)) throw new HttpError(404, 'Group not found');
     const rows = (request.body as { rows?: unknown })?.rows;
     if (!Array.isArray(rows) || rows.some((row) => !Array.isArray(row) || row.some((t) => typeof t !== 'string'))) {
       throw badRequest('rows must be an array of arrays of strings');
     }
     const flat = (rows as string[][]).flat();
-    if (new Set(flat).size !== flat.length) throw badRequest('a widget can appear only once in a group');
+    if (new Set(flat).size !== flat.length) throw badRequest('a widget can appear only once in a view');
     db.transaction(() => {
-      db.prepare('DELETE FROM group_widgets WHERE group_id = ?').run(groupId);
+      db.prepare('DELETE FROM view_widgets WHERE view_id = ?').run(viewId);
       (rows as string[][]).forEach((row, rowIndex) =>
-        row.forEach((topic, sort) => insertGroupWidget.run(groupId, topic, rowIndex, sort)),
+        row.forEach((topic, sort) => insertViewWidget.run(viewId, topic, rowIndex, sort)),
       );
     })();
     bus.emit('changed');

@@ -88,18 +88,11 @@ export function treeStacks(topics: TopicInfo[]): StackSpec[] {
     .map(([name, list]) => ({ name, topics: list }));
 }
 
-/** One stack per dashboard group in the view, in the order the dashboard shows them, plus any ungrouped widgets. */
+/** The dashboard view as one stack: the widgets it shows, in its layout order. */
 export function groupStacks(view: ViewInfo, topics: TopicInfo[]): StackSpec[] {
   const byTopic = new Map(topics.map((t) => [t.topic, t]));
-  const grouped = new Set<string>();
-  const stacks: StackSpec[] = view.groups.map((group) => {
-    const members = group.rows.flat().map((t) => byTopic.get(t)).filter((t): t is TopicInfo => !!t && t.enabled);
-    members.forEach((t) => grouped.add(t.topic));
-    return { name: group.name, topics: members };
-  });
-  const ungrouped = topics.filter((t) => t.enabled && !grouped.has(t.topic));
-  if (ungrouped.length > 0) stacks.push({ name: 'UNGROUPED', topics: ungrouped });
-  return stacks.filter((s) => s.topics.length > 0);
+  const members = view.topics.map((t) => byTopic.get(t)).filter((t): t is TopicInfo => !!t && t.enabled);
+  return members.length > 0 ? [{ name: view.name, topics: members }] : [];
 }
 
 const FIRST_COLUMN_X = 240;
@@ -236,7 +229,7 @@ export function MapPage() {
       <UiTabs
         items={[
           { value: 'tree', label: 'TOPIC TREE' },
-          { value: 'groups', label: 'DASHBOARD GROUPS' },
+          { value: 'groups', label: 'DASHBOARD VIEW' },
         ]}
         value={mode}
         onChange={(next) => setMode(next as MapMode)}

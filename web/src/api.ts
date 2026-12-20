@@ -31,16 +31,14 @@ export const api = {
   setTheme: (theme: Theme) => request('PUT', '/api/settings/theme', { theme }),
   setTopicPosition: (position: TopicPosition) => request('PUT', '/api/settings/topic-position', { position }),
   setWidgetFrame: (frame: WidgetFrame) => request('PUT', '/api/settings/widget-frame', { frame }),
+  setAppTitle: (title: string) => request('PUT', '/api/settings/app-title', { title }),
   history: (topics: string[]) => request<Record<string, HistoryRow[]>>('POST', '/api/history', { topics }),
 
   createView: (name: string) => request<{ id: number }>('POST', '/api/views', { name }),
   renameView: (id: number, name: string) => request('PATCH', `/api/views/${id}`, { name }),
   deleteView: (id: number) => request('DELETE', `/api/views/${id}`),
-  createGroup: (viewId: number, name: string) => request('POST', `/api/views/${viewId}/groups`, { name }),
-  updateGroup: (id: number, patch: { name?: string; collapsed?: boolean }) =>
-    request('PATCH', `/api/groups/${id}`, patch),
-  deleteGroup: (id: number) => request('DELETE', `/api/groups/${id}`),
-  setGroupRows: (id: number, rows: string[][]) => request('PUT', `/api/groups/${id}/layout`, { rows }),
+  updateView: (id: number, patch: { name?: string; systems?: string[] }) => request('PATCH', `/api/views/${id}`, patch),
+  setViewRows: (id: number, rows: string[][]) => request('PUT', `/api/views/${id}/layout`, { rows }),
 
   addLibrary: (url: string, name?: string) => request('POST', '/api/libraries', { url, name }),
   updateLibrary: (id: string, patch: { name?: string; isDefault?: boolean; slots?: Partial<Record<SlotName, string | null>> }) =>

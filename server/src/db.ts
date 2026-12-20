@@ -48,22 +48,17 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS views (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    sort INTEGER NOT NULL DEFAULT 0
+    sort INTEGER NOT NULL DEFAULT 0,
+    systems TEXT NOT NULL DEFAULT '[]'
   );
 
-  CREATE TABLE IF NOT EXISTS groups (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+  -- A view's saved layout: rows of widgets. Which widgets a view shows comes from their systems.
+  CREATE TABLE IF NOT EXISTS view_widgets (
     view_id INTEGER NOT NULL REFERENCES views(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    sort INTEGER NOT NULL DEFAULT 0,
-    collapsed INTEGER NOT NULL DEFAULT 0
-  );
-
-  CREATE TABLE IF NOT EXISTS group_widgets (
-    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     topic TEXT NOT NULL,
+    row INTEGER NOT NULL DEFAULT 0,
     sort INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (group_id, topic)
+    PRIMARY KEY (view_id, topic)
   );
 
   CREATE TABLE IF NOT EXISTS settings (
@@ -77,9 +72,41 @@ if (!db.prepare<[], { name: string }>('PRAGMA table_info(widgets)').all().some((
   db.exec('ALTER TABLE widgets ADD COLUMN visual TEXT');
 }
 
-// Databases created before rows existed keep each group's widgets in one row, in their saved order.
-if (!db.prepare<[], { name: string }>('PRAGMA table_info(group_widgets)').all().some((c) => c.name === 'row')) {
-  db.exec('ALTER TABLE group_widgets ADD COLUMN row INTEGER NOT NULL DEFAULT 0');
+// Databases created before views had systems.
+if (!db.prepare<[], { name: string }>('PRAGMA table_info(views)').all().some((c) => c.name === 'systems')) {
+  db.exec("ALTER TABLE views ADD COLUMN systems TEXT NOT NULL DEFAULT '[]'");
+}
+
+// Views used to hold groups. Each view keeps its rows, with its groups' rows stacked in group order,
+// and a view named after a system takes that system.
+if (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'groups'").get()) {
+  db.transaction(() => {
+    const members = db
+      .prepare<[], { view_id: number; group_id: number; topic: string; row: number; wsort: number }>(
+        `SELECT g.view_id, g.id AS group_id, gw.topic, gw.row, gw.sort AS wsort
+         FROM group_widgets gw JOIN groups g ON g.id = gw.group_id
+         ORDER BY g.view_id, g.sort, g.id, gw.row, gw.sort`,
+      )
+      .all();
+    const insert = db.prepare('INSERT OR REPLACE INTO view_widgets (view_id, topic, row, sort) VALUES (?, ?, ?, ?)');
+    const offset = new Map<number, number>();
+    let group = -1;
+    let groupRows = 0;
+    let view = -1;
+    for (const m of members) {
+      if (m.group_id !== group) {
+        if (view !== -1) offset.set(view, (offset.get(view) ?? 0) + groupRows);
+        group = m.group_id;
+        view = m.view_id;
+        groupRows = 0;
+      }
+      groupRows = Math.max(groupRows, m.row + 1);
+      insert.run(m.view_id, m.topic, (offset.get(m.view_id) ?? 0) + m.row, m.wsort);
+    }
+    db.exec('DROP TABLE group_widgets');
+    db.exec('DROP TABLE groups');
+    db.exec("UPDATE views SET systems = json_array(lower(name)) WHERE lower(name) IN ('security', 'lighting', 'power', 'climate', 'other')");
+  })();
 }
 
 export interface WidgetRow {
@@ -111,14 +138,7 @@ export interface ViewRow {
   id: number;
   name: string;
   sort: number;
-}
-
-export interface GroupRow {
-  id: number;
-  view_id: number;
-  name: string;
-  sort: number;
-  collapsed: number;
+  systems: string;
 }
 
 export const widgetQueries = {
@@ -138,15 +158,10 @@ export const widgetQueries = {
 export const viewQueries = {
   views: db.prepare<[], ViewRow>('SELECT * FROM views ORDER BY sort, id'),
   view: db.prepare<[number], ViewRow>('SELECT * FROM views WHERE id = ?'),
-  groups: db.prepare<[], GroupRow>('SELECT * FROM groups ORDER BY sort, id'),
-  group: db.prepare<[number], GroupRow>('SELECT * FROM groups WHERE id = ?'),
-  groupWidgets: db.prepare<[], { group_id: number; topic: string; row: number }>(
-    'SELECT group_id, topic, row FROM group_widgets ORDER BY group_id, row, sort',
+  layouts: db.prepare<[], { view_id: number; topic: string; row: number; sort: number }>(
+    'SELECT view_id, topic, row, sort FROM view_widgets ORDER BY view_id, row, sort',
   ),
   nextViewSort: db.prepare<[], { next: number }>('SELECT COALESCE(MAX(sort), 0) + 1 AS next FROM views'),
-  nextGroupSort: db.prepare<[number], { next: number }>(
-    'SELECT COALESCE(MAX(sort), 0) + 1 AS next FROM groups WHERE view_id = ?',
-  ),
 };
 
 export const libraryQueries = {

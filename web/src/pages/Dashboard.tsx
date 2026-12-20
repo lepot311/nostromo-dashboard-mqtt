@@ -15,17 +15,16 @@ import {
 import { api } from '../api';
 import { useDashboard } from '../state/DashboardContext';
 import { ChartHeightContext, WidgetPanel } from '../widgets/Widget';
-import { UiButton, UiNotice, UiSelect, UiTabs } from '../ui/kit';
-import type { GroupInfo, ViewInfo } from '../types';
+import { UiButton, UiNotice, UiTabs } from '../ui/kit';
+import { SYSTEM_LABELS, type SystemId, type ViewInfo } from '../types';
 
 /** Where a dragged widget should land. */
 type Placement =
   | { kind: 'before' | 'after' | 'above' | 'below'; topic: string }
-  | { kind: 'gap'; groupId: number; index: number }
-  | { kind: 'group-end'; groupId: number }
-  | { kind: 'ungrouped' };
+  | { kind: 'gap'; index: number }
+  | { kind: 'end' };
 
-type Layout = Map<number, string[][]>;
+const SYSTEMS: SystemId[] = ['security', 'lighting', 'power', 'climate', 'other'];
 
 /** Prefer whatever is under the pointer, so thin gaps between widgets can be targeted. */
 const collision: CollisionDetection = (args) => {
@@ -35,23 +34,19 @@ const collision: CollisionDetection = (args) => {
 
 /**
  * Works out where a dragged widget would land. Over a widget: the left or right half joins its row,
- * and its top or bottom quarter starts a new row. Over a gap or group end: a new row at that point.
+ * and its top or bottom quarter starts a new row. Over a gap or the end: a new row at that point.
  */
 function placementFor(event: DragOverEvent | DragEndEvent): Placement | null {
   const { over } = event;
   if (!over) return null;
   const id = String(over.id);
-  if (id === 'ungrouped') return { kind: 'ungrouped' };
   if (id.startsWith('slot:')) {
     // slot:before:<topic> or slot:after:<topic>, the gaps between widgets in a row.
     const side = id.startsWith('slot:after:') ? 'after' : 'before';
     return { kind: side, topic: id.slice(id.indexOf(':', 5) + 1) };
   }
-  if (id.startsWith('end:')) return { kind: 'group-end', groupId: Number(id.slice(4)) };
-  if (id.startsWith('gap:')) {
-    const [groupId, index] = id.slice(4).split(':').map(Number);
-    return { kind: 'gap', groupId, index };
-  }
+  if (id === 'end') return { kind: 'end' };
+  if (id.startsWith('gap:')) return { kind: 'gap', index: Number(id.slice(4)) };
   if (id.startsWith('widget:')) {
     // Use the pointer, not the dragged card's centre: the card is grabbed by its corner handle.
     const pointer = event.activatorEvent as PointerEvent;
@@ -65,38 +60,32 @@ function placementFor(event: DragOverEvent | DragEndEvent): Placement | null {
   return null;
 }
 
-/** The layout of every group in a view after moving one widget. Pure, so it can be tested. */
-function nextLayout(groups: GroupInfo[], topic: string, placement: Placement): Layout {
-  const layout: Layout = new Map(
-    groups.map((group) => [group.id, group.rows.map((row) => row.filter((t) => t !== topic)).filter((row) => row.length > 0)]),
-  );
+/** The rows of a view after moving one widget. Pure, so it can be tested. */
+function nextRows(rows: string[][], topic: string, placement: Placement): string[][] {
+  const next = rows.map((row) => row.filter((t) => t !== topic)).filter((row) => row.length > 0);
   switch (placement.kind) {
-    case 'ungrouped':
-      break;
-    case 'group-end':
-      layout.get(placement.groupId)?.push([topic]);
+    case 'end':
+      next.push([topic]);
       break;
     case 'gap':
-      layout.get(placement.groupId)?.splice(placement.index, 0, [topic]);
+      next.splice(placement.index, 0, [topic]);
       break;
     case 'before':
     case 'after':
     case 'above':
-    case 'below':
-      for (const rows of layout.values()) {
-        const r = rows.findIndex((row) => row.includes(placement.topic));
-        if (r === -1) continue;
-        if (placement.kind === 'above') rows.splice(r, 0, [topic]);
-        else if (placement.kind === 'below') rows.splice(r + 1, 0, [topic]);
-        else {
-          const c = rows[r].indexOf(placement.topic);
-          rows[r].splice(placement.kind === 'before' ? c : c + 1, 0, topic);
-        }
-        break;
+    case 'below': {
+      const r = next.findIndex((row) => row.includes(placement.topic));
+      if (r === -1) break;
+      if (placement.kind === 'above') next.splice(r, 0, [topic]);
+      else if (placement.kind === 'below') next.splice(r + 1, 0, [topic]);
+      else {
+        const c = next[r].indexOf(placement.topic);
+        next[r].splice(placement.kind === 'before' ? c : c + 1, 0, topic);
       }
       break;
+    }
   }
-  return layout;
+  return next;
 }
 
 export function Dashboard({ editing }: { editing: boolean }) {
@@ -120,30 +109,25 @@ export function Dashboard({ editing }: { editing: boolean }) {
   };
 
   const view: ViewInfo | undefined = state.views.find((v) => v.id === activeViewId) ?? state.views[0];
-  const enabled = state.topics.filter((t) => t.enabled).map((t) => t.topic);
-  const enabledSet = new Set(enabled);
 
   const createView = () => {
     const name = window.prompt('View name');
     if (name?.trim()) void run(async () => setActiveViewId((await api.createView(name.trim())).id));
   };
 
-  const groupedTopics = new Set(view?.groups.flatMap((g) => g.topics) ?? []);
-  const ungrouped = enabled.filter((topic) => !groupedTopics.has(topic));
+  /** Shows or hides one system's widgets in the view. */
+  const toggleSystem = (system: SystemId) => {
+    if (!view) return;
+    const systems = view.systems.includes(system) ? view.systems.filter((s) => s !== system) : [...view.systems, system];
+    void run(() => api.updateView(view.id, { systems }));
+  };
 
-  /** Applies a move to every group in the view that changed. */
   const applyPlacement = (topic: string, placement: Placement) =>
     run(async () => {
       if (!view) return;
       if ('topic' in placement && placement.topic === topic) return;
-      const layout = nextLayout(view.groups, topic, placement);
-      const changed = view.groups.filter((g) => JSON.stringify(g.rows) !== JSON.stringify(layout.get(g.id)));
-      await Promise.all(changed.map((g) => api.setGroupRows(g.id, layout.get(g.id) ?? [])));
+      await api.setViewRows(view.id, nextRows(view.rows, topic, placement));
     });
-
-  /** Puts a topic in a group at the end of the layout, or removes it when target is null. */
-  const moveTopic = (topic: string, target: GroupInfo | null) =>
-    applyPlacement(topic, target ? { kind: 'group-end', groupId: target.id } : { kind: 'ungrouped' });
 
   const onDragOver = (event: DragOverEvent) => setHint(placementFor(event));
 
@@ -179,14 +163,26 @@ export function Dashboard({ editing }: { editing: boolean }) {
           <>
             <div className="view-actions">
               <span className="ui-dim">VIEW // {view.name.toUpperCase()}</span>
+              {SYSTEMS.map((system) => (
+                <UiButton
+                  key={system}
+                  variant="tab"
+                  hidden={!editing}
+                  active={view.systems.includes(system)}
+                  aria-pressed={view.systems.includes(system)}
+                  onClick={() => toggleSystem(system)}
+                >
+                  {SYSTEM_LABELS[system]}
+                </UiButton>
+              ))}
               <UiButton
                 hidden={!editing}
                 onClick={() => {
-                  const name = window.prompt('Group name');
-                  if (name?.trim()) void run(() => api.createGroup(view.id, name.trim()));
+                  const name = window.prompt('Rename view', view.name);
+                  if (name?.trim()) void run(() => api.updateView(view.id, { name: name.trim() }));
                 }}
               >
-                + GROUP
+                RENAME
               </UiButton>
               <UiButton
                 variant="danger"
@@ -199,109 +195,31 @@ export function Dashboard({ editing }: { editing: boolean }) {
               </UiButton>
             </div>
 
-            {view.groups.map((group) => {
-              const visible = group.topics.filter((t) => enabledSet.has(t));
-              return (
-                <section key={group.id} className="group">
-                  <header className="group-header">
-                    <UiButton
-                      className="group-toggle"
-                      aria-expanded={!group.collapsed}
-                      onClick={() => void run(() => api.updateGroup(group.id, { collapsed: !group.collapsed }))}
-                    >
-                      {group.collapsed ? '▸' : '▾'} {group.name.toUpperCase()}{' '}
-                      <span className="ui-dim">[{visible.length}]</span>
-                    </UiButton>
-                    {editing && (
-                      <span className="group-edit">
-                        <UiButton
-                          onClick={() => {
-                            const name = window.prompt('Rename group', group.name);
-                            if (name?.trim()) void run(() => api.updateGroup(group.id, { name: name.trim() }));
-                          }}
-                        >
-                          RENAME
-                        </UiButton>
-                        <UiButton
-                          variant="danger"
-                          onClick={() => {
-                            if (window.confirm(`Delete group "${group.name}"? Widgets stay enabled.`)) {
-                              void run(() => api.deleteGroup(group.id));
-                            }
-                          }}
-                        >
-                          DELETE
-                        </UiButton>
-                        <AddToGroup options={ungrouped} label="ADD WIDGET…" onPick={(topic) => void moveTopic(topic, group)} />
-                      </span>
-                    )}
-                  </header>
-                  {!group.collapsed && (
-                    <div className="group-body">
-                      <RowGap groupId={group.id} index={0} editing={editing} />
-                      {group.rows.map((row, rowIndex) => {
-                        const shown = row.filter((t) => enabledSet.has(t));
-                        return (
-                          <Fragment key={rowIndex}>
-                            {shown.length > 0 && (
-                              <div className="widget-row">
-                                {shown.map((topic, i) => (
-                                  <Fragment key={topic}>
-                                    <SlotDrop side="before" topic={topic} editing={editing} />
-                                    <DraggableWidget
-                                      topic={topic}
-                                      editing={editing}
-                                      hint={hintFor(hint, topic)}
-                                      onExpand={() => setExpanded(topic)}
-                                    >
-                                      {editing && (
-                                        <MoveWidget
-                                          groups={view.groups}
-                                          currentId={group.id}
-                                          onPick={(target) => void moveTopic(topic, target)}
-                                        />
-                                      )}
-                                    </DraggableWidget>
-                                    {i === shown.length - 1 && <SlotDrop side="after" topic={topic} editing={editing} />}
-                                  </Fragment>
-                                ))}
-                              </div>
-                            )}
-                            <RowGap groupId={group.id} index={rowIndex + 1} editing={editing} />
-                          </Fragment>
-                        );
-                      })}
-                      {visible.length === 0 && <p className="ui-dim">NO WIDGETS IN THIS GROUP</p>}
-                      <EndDrop groupId={group.id} editing={editing} />
-                    </div>
-                  )}
-                </section>
-              );
-            })}
-
-            {(ungrouped.length > 0 || editing) && (
-              <section className="group">
-                <header className="group-header">
-                  <span className="ui-dim">UNGROUPED [{ungrouped.length}]</span>
-                </header>
-                <UngroupedDrop editing={editing}>
-                  {ungrouped.map((topic) => (
-                    <DraggableWidget
-                        key={topic}
-                        topic={topic}
-                        editing={editing}
-                        hint={undefined}
-                        dropTarget={false}
-                        onExpand={() => setExpanded(topic)}
-                      >
-                      {editing && (
-                        <MoveWidget groups={view.groups} currentId={null} onPick={(target) => void moveTopic(topic, target)} />
-                      )}
-                    </DraggableWidget>
-                  ))}
-                </UngroupedDrop>
-              </section>
-            )}
+            <div className="group-body">
+              <RowGap index={0} editing={editing} />
+              {view.rows.map((row, rowIndex) => (
+                <Fragment key={rowIndex}>
+                  <div className="widget-row">
+                    {row.map((topic, i) => (
+                      <Fragment key={topic}>
+                        <SlotDrop side="before" topic={topic} editing={editing} />
+                        <DraggableWidget topic={topic} editing={editing} hint={hintFor(hint, topic)} onExpand={() => setExpanded(topic)} />
+                        {i === row.length - 1 && <SlotDrop side="after" topic={topic} editing={editing} />}
+                      </Fragment>
+                    ))}
+                  </div>
+                  <RowGap index={rowIndex + 1} editing={editing} />
+                </Fragment>
+              ))}
+              {view.rows.length === 0 && (
+                <p className="ui-dim">
+                  {view.systems.length === 0
+                    ? 'THIS VIEW SHOWS NO SYSTEMS. PRESS EDIT AND CHOOSE SOME.'
+                    : 'NO ENABLED WIDGETS IN THESE SYSTEMS.'}
+                </p>
+              )}
+              <EndDrop editing={editing} />
+            </div>
           </>
         )}
 
@@ -375,22 +293,18 @@ function DraggableWidget({
   topic,
   editing,
   hint,
-  dropTarget = true,
   onExpand,
-  children,
 }: {
   topic: string;
   editing: boolean;
   hint: 'before' | 'after' | 'above' | 'below' | undefined;
-  dropTarget?: boolean;
   onExpand?: () => void;
-  children?: ReactNode;
 }) {
   const { attributes, listeners, setNodeRef: setDragRef, transform, isDragging } = useDraggable({
     id: `drag:${topic}`,
     disabled: !editing,
   });
-  const { setNodeRef: setDropRef } = useDroppable({ id: `widget:${topic}`, disabled: !editing || !dropTarget });
+  const { setNodeRef: setDropRef } = useDroppable({ id: `widget:${topic}`, disabled: !editing });
 
   const classes = ['widget-cell', editing && 'is-editing', isDragging && 'is-dragging', hint && `hint-${hint}`]
     .filter(Boolean)
@@ -409,9 +323,7 @@ function DraggableWidget({
           ⠿
         </button>
       )}
-      <WidgetPanel topic={topic} onExpand={onExpand}>
-        {children}
-      </WidgetPanel>
+      <WidgetPanel topic={topic} onExpand={onExpand} />
     </div>
   );
 }
@@ -424,61 +336,18 @@ function SlotDrop({ side, topic, editing }: { side: 'before' | 'after'; topic: s
 }
 
 /** A thin strip between rows. Dropping here starts a new row at this position. */
-function RowGap({ groupId, index, editing }: { groupId: number; index: number; editing: boolean }) {
-  const { setNodeRef, isOver } = useDroppable({ id: `gap:${groupId}:${index}`, disabled: !editing });
+function RowGap({ index, editing }: { index: number; editing: boolean }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `gap:${index}`, disabled: !editing });
   if (!editing) return null;
   return <div ref={setNodeRef} className={`row-gap ${isOver ? 'is-over' : ''}`} />;
 }
 
-function EndDrop({ groupId, editing }: { groupId: number; editing: boolean }) {
-  const { setNodeRef, isOver } = useDroppable({ id: `end:${groupId}`, disabled: !editing });
+function EndDrop({ editing }: { editing: boolean }) {
+  const { setNodeRef, isOver } = useDroppable({ id: 'end', disabled: !editing });
   if (!editing) return null;
   return (
     <div ref={setNodeRef} className={`group-end-drop ${isOver ? 'is-over' : ''}`}>
       DROP HERE TO ADD A ROW
     </div>
-  );
-}
-
-function UngroupedDrop({ editing, children }: { editing: boolean; children: ReactNode }) {
-  const { setNodeRef, isOver } = useDroppable({ id: 'ungrouped', disabled: !editing });
-  return (
-    <div ref={setNodeRef} className={`widget-row ungrouped-drop ${isOver ? 'is-over' : ''}`}>
-      {children}
-    </div>
-  );
-}
-
-function AddToGroup({ options, label, onPick }: { options: string[]; label: string; onPick: (topic: string) => void }) {
-  if (options.length === 0) return null;
-  return (
-    <UiSelect
-      value=""
-      label={label}
-      options={[{ value: '', label }, ...options.map((topic) => ({ value: topic, label: topic }))]}
-      onChange={(topic) => topic && onPick(topic)}
-    />
-  );
-}
-
-function MoveWidget({
-  groups,
-  currentId,
-  onPick,
-}: {
-  groups: GroupInfo[];
-  currentId: number | null;
-  onPick: (target: GroupInfo | null) => void;
-}) {
-  return (
-    <UiSelect
-      value={currentId === null ? '' : String(currentId)}
-      label="Move widget to group"
-      options={[{ value: '', label: 'UNGROUPED' }, ...groups.map((g) => ({ value: String(g.id), label: g.name.toUpperCase() }))]}
-      onChange={(value) => {
-        const id = value === '' ? null : Number(value);
-        onPick(groups.find((g) => g.id === id) ?? null);
-      }}
-    />
   );
 }
