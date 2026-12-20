@@ -34,7 +34,7 @@ function Shell() {
     <div className="app">
       <header className="app-header">
         <div className="app-title">
-          <span className="app-title-main">{TITLE.main}</span>
+          <span className="app-title-main">{state?.appTitle ?? TITLE.main}</span>
           <span className="app-title-sub">{TITLE.sub}</span>
         </div>
         <UiStatus tone={linked ? 'ok' : 'alert'} label={linked ? 'LINK OK' : 'NO LINK'} />

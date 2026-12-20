@@ -36,6 +36,7 @@ export function Settings() {
   const [bulkLibrary, setBulkLibrary] = useState<string>('');
   const [query, setQuery] = useState('');
   const [enabledFilter, setEnabledFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
 
   if (!state) return <p className="ui-dim">ESTABLISHING LINK…</p>;
 
@@ -102,6 +103,23 @@ export function Settings() {
               { value: 'frameless', label: 'FRAMELESS' },
             ]}
             onChange={(frame) => void run(() => api.setWidgetFrame(frame as WidgetFrame))}
+          />
+        </div>
+        <div className="bulk-bar">
+          <span className="ui-dim">APP TITLE</span>
+          <UiInput
+            aria-label="App title"
+            maxLength={40}
+            value={titleDraft ?? state.appTitle}
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            onBlur={() => {
+              const next = (titleDraft ?? state.appTitle).trim();
+              setTitleDraft(null);
+              if (next && next !== state.appTitle) void run(() => api.setAppTitle(next));
+            }}
           />
         </div>
       </UiPanel>
