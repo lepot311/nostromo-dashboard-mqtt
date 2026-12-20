@@ -90,6 +90,14 @@ export function backfillSlots(): void {
   }
 }
 
+/** Builds in progress, by library id, so an import can wait for a library to be ready. */
+const builds = new Map<string, Promise<void>>();
+
+/** Resolves once a library's build has finished, whether it succeeded or failed. */
+export function libraryBuild(id: string): Promise<void> {
+  return builds.get(id) ?? Promise.resolve();
+}
+
 export function createLibrary(url: string, name?: string): LibraryRow {
   if (!url.startsWith('https://')) throw new Error('Library URL must use https');
   const kind = GITHUB_RE.test(url) ? 'github' : 'registry';
@@ -101,7 +109,7 @@ export function createLibrary(url: string, name?: string): LibraryRow {
     kind,
     created_at: new Date().toISOString(),
   });
-  void buildLibrary(id);
+  builds.set(id, buildLibrary(id));
   return libraryQueries.get.get(id)!;
 }
 

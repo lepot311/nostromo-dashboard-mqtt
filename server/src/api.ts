@@ -23,6 +23,8 @@ import {
 } from './detect';
 import { createLibrary, deleteLibrary, libraryDistFile, SLOT_NAMES, type SlotName } from './libraries';
 import { mqttService } from './mqtt';
+import { buildConfig, importConfig } from './transfer';
+import { readSetting, readText, THEMES, TOPIC_POSITIONS, WIDGET_FRAMES, writeSetting } from './settings';
 
 class HttpError extends Error {
   constructor(
@@ -110,29 +112,7 @@ function serializeLibrary(row: LibraryRow) {
   };
 }
 
-export const THEMES = ['station', 'nostromo', 'eva'] as const;
 
-export const TOPIC_POSITIONS = ['top', 'bottom'] as const;
-export const WIDGET_FRAMES = ['framed', 'frameless'] as const;
-
-/** A server-wide setting, falling back when unset or not one of the allowed values. */
-function readSetting<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
-  const row = db.prepare<[string], { value: string }>('SELECT value FROM settings WHERE key = ?').get(key);
-  return row && (allowed as readonly string[]).includes(row.value) ? (row.value as T) : fallback;
-}
-
-/** A server-wide text setting, falling back when unset or blank. */
-function readText(key: string, fallback: string): string {
-  const row = db.prepare<[string], { value: string }>('SELECT value FROM settings WHERE key = ?').get(key);
-  return row?.value.trim() ? row.value : fallback;
-}
-
-function writeSetting(key: string, value: string): void {
-  db.prepare(
-    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-  ).run(key, value);
-  bus.emit('changed');
-}
 
 export function snapshot() {
   const widgetRows = new Map(widgetQueries.all.all().map((row) => [row.topic, row]));
@@ -217,6 +197,21 @@ export function registerApi(app: FastifyInstance): void {
   });
 
   app.get('/api/state', async () => snapshot());
+
+  /** The customizations as a file to download. */
+  app.get('/api/config/export', async (_request, reply) => {
+    reply.header('content-disposition', 'attachment; filename="dashboard-config.json"');
+    return buildConfig();
+  });
+
+  /** Replaces the customizations with an exported file's. */
+  app.post('/api/config/import', async (request) => {
+    try {
+      return await importConfig(request.body);
+    } catch (err) {
+      throw badRequest(err instanceof Error ? err.message : String(err));
+    }
+  });
 
   /** Recent MQTT messages, newest first. */
   app.get('/api/messages', async () => [...mqttService.feed].reverse());

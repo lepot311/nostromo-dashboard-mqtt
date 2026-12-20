@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, type WidgetPatch } from '../api';
 import { useDashboard } from '../state/DashboardContext';
 import { preview } from '../widgets/values';
@@ -125,6 +125,8 @@ export function Settings() {
       </UiPanel>
 
       <SystemsPanel systems={state.systems} onRun={run} />
+
+      <ConfigPanel onRun={run} />
 
       <UiPanel>
         <UiPanelHeader>
@@ -495,6 +497,64 @@ function SystemsPanel({
           </span>
         ))}
       </div>
+    </UiPanel>
+  );
+}
+
+/** Exports the customizations to a file, or replaces them with one from another machine. */
+function ConfigPanel({ onRun }: { onRun: (action: () => Promise<unknown>) => Promise<void> }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const importFile = async (file: File) => {
+    let config: unknown;
+    try {
+      config = JSON.parse(await file.text());
+    } catch {
+      setNotice('That file is not valid JSON.');
+      return;
+    }
+    if (
+      !window.confirm(
+        "Replace this dashboard's settings, systems, widgets and views with the file's? Libraries in the file are added; libraries already here are kept.",
+      )
+    ) {
+      return;
+    }
+    await onRun(async () => {
+      const summary = await api.importConfig(config);
+      setNotice(
+        `Imported ${summary.topics} widgets, ${summary.views} views and ${summary.systems} systems. ` +
+          `${summary.librariesAdded} libraries are building in the background.`,
+      );
+    });
+  };
+
+  return (
+    <UiPanel>
+      <UiPanelHeader>
+        <UiPanelTitle>CONFIGURATION</UiPanelTitle>
+      </UiPanelHeader>
+      <p className="ui-dim">
+        EXPORT SAVES THE THEME, TITLE, SYSTEMS, TOPIC SETTINGS, LIBRARIES AND VIEWS. MQTT SETTINGS STAY IN .ENV AND ARE
+        NOT INCLUDED.
+      </p>
+      <div className="bulk-bar">
+        <UiButton onClick={() => (window.location.href = api.exportConfig())}>EXPORT</UiButton>
+        <UiButton onClick={() => input.current?.click()}>IMPORT</UiButton>
+        <input
+          ref={input}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void importFile(file);
+          }}
+        />
+      </div>
+      {notice && <p className="ui-dim">{notice}</p>}
     </UiPanel>
   );
 }
