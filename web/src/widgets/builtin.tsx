@@ -41,7 +41,9 @@ export function Plate({ tone, label }: { tone: PlateTone; label: string }) {
 }
 
 /** Tiny line of recent values, drawn without a library. */
-export function Sparkline({ values }: { values: number[] }) {
+export function Sparkline({ values: raw }: { values: number[] }) {
+  // Rows may lack this field, so skip anything that isn't a number.
+  const values = raw.filter((v) => Number.isFinite(v));
   if (values.length < 2) return <p className="ui-dim">COLLECTING…</p>;
   const low = Math.min(...values);
   const span = Math.max(...values) - low || 1;

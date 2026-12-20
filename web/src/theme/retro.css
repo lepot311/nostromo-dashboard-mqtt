@@ -614,16 +614,16 @@ input {
 
 /* 1979 NOSTROMO: amber phosphor on black, square panels, typewriter-style monospace. */
 :root[data-theme='nostromo'] {
-  --bg: #0a0500;
+  --bg: #000000;
   --bg-panel: #140b00;
-  --ink: #ffb000;
-  --ink-dim: #8c5f00;
+  --ink: #7dffb2;
+  --ink-dim: #3f8a62;
   --ink-hot: #ffd27a;
   --ok: #ffb000;
   --warn: #ffd27a;
   --alert: #ff5a1f;
-  --line: #5c3a00;
-  --glow: 0 0 6px rgb(255 176 0 / 0.5);
+  --line: #1f5c41;
+  --glow: rgb(255 176 0 / 0.5);
   --font-display: 'VT323', ui-monospace, monospace;
   --font-mono: 'VT323', ui-monospace, monospace;
 }
@@ -1019,4 +1019,30 @@ input {
 .map-page .eu-flow .eu-flow-stack .eu-flow-name,
 .map-page .eu-flow .eu-flow-stack .eu-flow-tag {
   font-size: 22px;
+}
+
+/* NOSTROMO: the page and the Evangelion shells take the theme background, not the shell's own colour. */
+:root[data-theme='nostromo'] body,
+:root[data-theme='nostromo'] .eu-shell {
+  background: var(--bg);
+}
+
+
+
+/* NOSTROMO: group headers take the ink colour, like the rest of the text. */
+:root[data-theme='nostromo'] .group-toggle {
+  color: var(--ink);
+}
+
+/* NOSTROMO: the app header uses the ink colour throughout, including the link status plate. */
+:root[data-theme='nostromo'] .app-header,
+:root[data-theme='nostromo'] .app-header .app-title-main,
+:root[data-theme='nostromo'] .app-header .retro-plate {
+  color: var(--ink);
+}
+
+/* Evangelion's chart card (.eu-ac): no border or padding around the charts. */
+.eu-shell .eu-ac {
+  border: 0;
+  padding: 0;
 }
