@@ -115,8 +115,17 @@ describe('numericSample', () => {
   });
 
   it('returns null for text and empty payloads', () => {
-    expect(numericSample(null, 'online')).toBeNull();
+    expect(numericSample(null, 'warming up')).toBeNull();
     expect(numericSample(null, '   ')).toBeNull();
-    expect(numericSample({ state: 'ON' }, '')).toBeNull();
+    expect(numericSample({ label: 'x' }, '')).toBeNull();
+  });
+
+  it('stores booleans and on/off words as 1 or 0', () => {
+    expect(numericSample({ state: 'ON', power: 12 }, '')).toEqual({ state: 1, power: 12 });
+    expect(numericSample({ contact: false }, '')).toEqual({ contact: 0 });
+    expect(numericSample({ occupancy: true }, '')).toEqual({ occupancy: 1 });
+    expect(numericSample(null, 'OFF')).toEqual({ value: 0 });
+    expect(numericSample(null, 'online')).toEqual({ value: 1 });
+    expect(numericSample(null, 'open')).toEqual({ value: 0 });
   });
 });

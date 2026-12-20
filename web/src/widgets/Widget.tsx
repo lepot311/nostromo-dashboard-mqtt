@@ -112,6 +112,25 @@ function chartRows(rows: HistoryRow[]): Record<string, number | string>[] {
   }));
 }
 
+/** The history field that holds a boolean-like type's state, from the latest sample. */
+const TIMELINE_KEYS: Partial<Record<TopicInfo['type'], string[]>> = {
+  light: ['state'],
+  switch: ['state'],
+  plug: ['state'],
+  contact: ['contact'],
+  motion: ['occupancy', 'motion', 'presence'],
+  active: ['online', 'state', 'availability'],
+};
+
+function timelineKey(type: TopicInfo['type'], rows: HistoryRow[]): string | undefined {
+  const latest = rows[rows.length - 1];
+  if (!latest) return undefined;
+  return (TIMELINE_KEYS[type] ?? []).find((key) => key in latest) ?? ('value' in latest ? 'value' : undefined);
+}
+
+/** A state chart's y-axis reads only 0 and 1. */
+const binaryLabel = (value: number) => (value === 0 ? '0' : value === 1 ? '1' : '');
+
 function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
   const { command, renderSlot, historyOf } = useDashboard();
   const height = useContext(ChartHeightContext) ?? undefined;
@@ -201,6 +220,30 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
             'AreaChart',
             { data: chartRows(rows), xKey: 'time', series, height },
             <UiSparkline values={rows.map((r) => r.temperature ?? r.value).filter((v): v is number => v !== undefined)} />,
+          )}
+        </>
+      );
+    }
+
+    case 'timeline': {
+      // On/off history as a stepped area chart. Switches keep their control; status types keep their plate.
+      const key = timelineKey(info.type, rows);
+      const series = key ? [{ key, label: key.toUpperCase(), tone: 'amber' }] : [];
+      const control = ['light', 'switch', 'plug'].includes(info.type)
+        ? toggle
+        : ['contact', 'motion', 'active'].includes(info.type)
+          ? (() => {
+              const { tone, label } = statusOf(info, value);
+              return slot('StatusPlate', { tone, label }, <UiStatus tone={tone} label={label} />);
+            })()
+          : null;
+      return (
+        <>
+          {control}
+          {chart(
+            'LineChart',
+            { data: chartRows(rows), xKey: 'time', series, curve: 'step', max: 1, formatY: binaryLabel, height },
+            <UiSparkline values={key ? rows.map((r) => r[key]) : []} />,
           )}
         </>
       );

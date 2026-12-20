@@ -21,29 +21,55 @@ export function systemFor(type: WidgetType): SystemId {
 }
 
 export const DEFAULT_VISUAL: Record<WidgetType, string> = {
-  light: 'toggle',
-  switch: 'toggle',
+  light: 'timeline',
+  switch: 'timeline',
   plug: 'levels',
   climate: 'area',
-  contact: 'plate',
-  motion: 'hex',
-  active: 'plate',
+  contact: 'timeline',
+  motion: 'timeline',
+  active: 'timeline',
   sensor: 'line',
   raw: 'raw',
 };
 
 /** Every visual a topic can use. Any of them works for any topic; ones that don't fit its data fall back. */
-export const ALL_VISUALS = ['toggle', 'stat', 'levels', 'area', 'line', 'wave', 'plate', 'hex', 'alert', 'raw'] as const;
+export const ALL_VISUALS = ['toggle', 'stat', 'levels', 'area', 'line', 'wave', 'plate', 'hex', 'alert', 'timeline', 'raw'] as const;
 
-/** Numeric fields of a payload, for history charts. Plain numbers become { value }. */
+/** Words that stand for 1 or 0 in history: on/off, true/false, open/closed, online/offline. */
+const BOOLEAN_WORDS = new Map<string, number>([
+  ['on', 1],
+  ['off', 0],
+  ['true', 1],
+  ['false', 0],
+  ['open', 0],
+  ['closed', 1],
+  ['online', 1],
+  ['offline', 0],
+]);
+
+/** A field's history value: numbers as they are, booleans and on/off words as 1 or 0, anything else not kept. */
+function sampleValue(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  if (typeof value === 'string') return BOOLEAN_WORDS.get(value.trim().toLowerCase()) ?? null;
+  return null;
+}
+
+/** Values of a payload for history charts, keyed by field. Plain values become { value }. */
 export function numericSample(json: unknown, payload: string): Record<string, number> | null {
   if (isRecord(json)) {
-    const fields = Object.entries(json).filter(([, v]) => typeof v === 'number' && Number.isFinite(v));
+    const fields = Object.entries(json).flatMap(([key, value]) => {
+      const sample = sampleValue(value);
+      return sample === null ? [] : [[key, sample] as const];
+    });
     return fields.length > 0 ? (Object.fromEntries(fields) as Record<string, number>) : null;
   }
   const text = payload.trim();
+  if (text === '') return null;
+  const word = BOOLEAN_WORDS.get(text.toLowerCase());
+  if (word !== undefined) return { value: word };
   const n = typeof json === 'number' ? json : Number(text);
-  return text !== '' && Number.isFinite(n) ? { value: n } : null;
+  return Number.isFinite(n) ? { value: n } : null;
 }
 
 const AVAILABILITY_WORDS = ['online', 'offline'];

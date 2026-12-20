@@ -40,6 +40,7 @@ export const VISUAL_LABELS: Record<string, string> = {
   plate: 'STATUS PLATE',
   hex: 'HEX FIELD',
   alert: 'ALERT FLASH',
+  timeline: 'TIMELINE',
   raw: 'RAW',
 };
 
