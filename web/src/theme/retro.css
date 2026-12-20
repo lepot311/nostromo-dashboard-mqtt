@@ -849,8 +849,8 @@ input {
   border-bottom-color: transparent;
 }
 
-/* The first widget of a view sits flush with the top of the dashboard. */
-.group-body > .widget-row:first-child > .widget-cell:first-child > .retro-panel {
+/* The first row of a view sits flush with the top of the dashboard. */
+.group-body > .widget-row:first-child > .widget-cell > .retro-panel {
   padding-top: 0;
 }
 
