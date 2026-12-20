@@ -22,6 +22,13 @@ export type SlotName =
   | 'AlertFlash'
   | 'Flow';
 
+/** One MQTT message from the server's recent feed. */
+export interface FeedMessage {
+  topic: string;
+  payload: string;
+  t: number;
+}
+
 export interface HistoryRow {
   t: number;
   [field: string]: number;

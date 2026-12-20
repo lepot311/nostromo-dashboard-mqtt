@@ -1082,14 +1082,76 @@ input {
 .header-status {
   display: flex;
   align-items: center;
+  gap: 10px;
   min-height: var(--touch);
   margin-left: 12px;
 }
 
 /* Sized to match the buttons beside it. */
-.header-status .retro-plate {
-  min-height: var(--touch);
-  box-sizing: border-box;
+/* Link down: the status button turns red. */
+.header-status.is-alert {
+  color: var(--alert);
+  border-color: var(--alert);
+}
+
+/* The message feed: terminal console type, one message a row. */
+.feed-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.feed-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feed-controls > * {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.feed-row {
+  display: grid;
+  grid-template-columns: 8em minmax(10em, 1fr) minmax(10em, 2fr);
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-family: 'VT323', ui-monospace, monospace;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.feed-time {
+  color: var(--ink-dim);
+}
+
+.feed-topic {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.feed-payload {
+  color: var(--ink-hot);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .feed-row {
+    grid-template-columns: 6em 1fr;
+  }
+
+  .feed-payload {
+    grid-column: 1 / -1;
+  }
 }
 
 .menu-toggle {

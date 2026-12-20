@@ -4,10 +4,11 @@ import { DashboardProvider, useDashboard } from './state/DashboardContext';
 import { Dashboard } from './pages/Dashboard';
 import { Settings } from './pages/Settings';
 import { MapPage } from './pages/Map';
-import { UiButton, UiStatus, UiTabs } from './ui/kit';
+import { FeedPage } from './pages/Feed';
+import { UiButton, UiTabs } from './ui/kit';
 import type { Theme } from './types';
 
-type Page = 'dashboard' | 'settings' | 'map';
+type Page = 'dashboard' | 'settings' | 'map' | 'feed';
 
 const TITLE = { main: 'STATION', sub: 'MQTT // DASHBOARD' };
 
@@ -66,9 +67,16 @@ function Shell() {
           </nav>
         )}
         {page !== 'dashboard' && <span className="header-spacer" />}
-        <span className="header-status">
-          <UiStatus tone={linked ? 'ok' : 'alert'} label={linked ? 'CONNECTED' : 'DISCONNECTED'} />
-        </span>
+        <UiButton
+          variant="tab"
+          className={linked ? 'header-status' : 'header-status is-alert'}
+          active={page === 'feed'}
+          onClick={() => go(page === 'feed' ? 'dashboard' : 'feed')}
+          aria-label={page === 'feed' ? 'Back to dashboard' : 'Message feed'}
+        >
+          <span className="retro-led" />
+          {linked ? 'CONNECTED' : 'DISCONNECTED'}
+        </UiButton>
         <button
           type="button"
           className="menu-toggle"
@@ -110,6 +118,7 @@ function Shell() {
         {page === 'dashboard' && <Dashboard editing={editing} viewId={viewId} />}
         {page === 'settings' && <Settings />}
         {page === 'map' && <MapPage />}
+        {page === 'feed' && <FeedPage />}
       </main>
     </div>
   );

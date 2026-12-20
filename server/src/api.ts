@@ -218,6 +218,9 @@ export function registerApi(app: FastifyInstance): void {
 
   app.get('/api/state', async () => snapshot());
 
+  /** Recent MQTT messages, newest first. */
+  app.get('/api/messages', async () => [...mqttService.feed].reverse());
+
   app.put('/api/settings/theme', async (request) => {
     const theme = optionalChoice((request.body as { theme?: unknown })?.theme, THEMES, 'theme');
     if (!theme) throw badRequest('theme is required');

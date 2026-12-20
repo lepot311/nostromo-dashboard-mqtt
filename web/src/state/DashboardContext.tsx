@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from '../api';
 import { useLibraryModules, type LibraryModule } from '../libs/loader';
 import { renderSlotComponent, type SlotProps } from '../libs/slots';
-import type { AppState, HistoryRow, SlotName, TopicInfo } from '../types';
+import type { AppState, FeedMessage, HistoryRow, SlotName, TopicInfo } from '../types';
 
 interface DashboardContextValue {
   state: AppState | null;
@@ -11,6 +11,8 @@ interface DashboardContextValue {
   topic: (name: string) => TopicInfo | undefined;
   /** When each topic last sent a message, in ms since the epoch. */
   activity: Record<string, number>;
+  /** Recent MQTT messages of every topic, newest first. */
+  feed: FeedMessage[];
   /** Recent numeric samples for a topic, oldest first. */
   historyOf: (name: string) => HistoryRow[];
   /** Latest value for a topic: live over WebSocket when available, otherwise the last snapshot. */
@@ -27,6 +29,8 @@ const DashboardContext = createContext<DashboardContextValue | null>(null);
 // Matches the server's history limit, so live appends and fetched history agree.
 const HISTORY_LIMIT = 100;
 const NO_HISTORY: HistoryRow[] = [];
+// How many messages the browser keeps for the message feed.
+const FEED_LIMIT = 500;
 
 export function useDashboard(): DashboardContextValue {
   const value = useContext(DashboardContext);
@@ -44,6 +48,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<Record<string, unknown>>({});
   const [history, setHistory] = useState<Record<string, HistoryRow[]>>({});
   const [activity, setActivity] = useState<Record<string, number>>({});
+  const [feed, setFeed] = useState<FeedMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const modules = useLibraryModules(state?.libraries ?? []);
 
@@ -78,6 +83,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           const value = message.json ?? message.payload;
           setLive((previous) => ({ ...previous, [message.topic!]: value }));
           setActivity((previous) => ({ ...previous, [message.topic!]: Date.now() }));
+          if (message.lastSeen) {
+            const entry: FeedMessage = { topic: message.topic, payload: message.payload ?? '', t: message.lastSeen };
+            setFeed((previous) => [entry, ...previous].slice(0, FEED_LIMIT));
+          }
           if (message.sample && message.lastSeen) {
             const row: HistoryRow = { t: message.lastSeen, ...message.sample };
             setHistory((previous) => ({
@@ -95,6 +104,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     };
 
     void refresh();
+    void api.messages().then(setFeed).catch(() => undefined);
     connect();
     return () => {
       closed = true;
@@ -151,8 +161,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<DashboardContextValue>(
-    () => ({ state, error, refresh, topic, activity, historyOf, valueOf, command, renderSlot, libraryComponent }),
-    [state, error, refresh, topic, activity, historyOf, valueOf, command, renderSlot, libraryComponent],
+    () => ({ state, error, refresh, topic, activity, feed, historyOf, valueOf, command, renderSlot, libraryComponent }),
+    [state, error, refresh, topic, activity, feed, historyOf, valueOf, command, renderSlot, libraryComponent],
   );
 
   return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;

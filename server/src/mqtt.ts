@@ -15,6 +15,16 @@ export interface TopicState {
   sample: Record<string, number> | null;
 }
 
+/** One message as it arrived, kept so the message feed has something to show on open. */
+export interface FeedMessage {
+  topic: string;
+  payload: string;
+  t: number;
+}
+
+/** How many recent messages the server keeps for the feed. */
+const FEED_LIMIT = 500;
+
 export interface MqttStatus {
   connected: boolean;
   error: string | null;
@@ -24,6 +34,8 @@ export interface MqttStatus {
 export class MqttService extends EventEmitter {
   readonly topics = new Map<string, TopicState>();
   status: MqttStatus = { connected: false, error: null };
+  /** The most recent messages, oldest first. */
+  readonly feed: FeedMessage[] = [];
   private client?: MqttClient;
 
   start(): void {
@@ -66,6 +78,8 @@ export class MqttService extends EventEmitter {
       sample: numericSample(json, payload),
     };
     this.topics.set(topic, state);
+    this.feed.push({ topic, payload, t: state.lastSeen });
+    if (this.feed.length > FEED_LIMIT) this.feed.splice(0, this.feed.length - FEED_LIMIT);
     if (state.sample) history.record(topic, state.lastSeen, state.sample);
     this.emit('topic', state);
   }
