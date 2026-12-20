@@ -1,8 +1,22 @@
 import { useState } from 'react';
 import { api, type WidgetPatch } from '../api';
 import { useDashboard } from '../state/DashboardContext';
-import { Toggle } from '../widgets/builtin';
 import { preview } from '../widgets/values';
+import {
+  UiPanel,
+  UiPanelHeader,
+  UiPanelTitle,
+  UiButton,
+  UiCheckbox,
+  UiChoice,
+  UiInput,
+  UiNotice,
+  UiSelect,
+  UiStatus,
+  UiSwitch,
+  UiTable,
+  UiTag,
+} from '../ui/kit';
 import {
   SYSTEM_LABELS,
   THEME_LABELS,
@@ -23,7 +37,7 @@ export function Settings() {
   const [query, setQuery] = useState('');
   const [enabledFilter, setEnabledFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
 
-  if (!state) return <p className="retro-dim">ESTABLISHING LINK…</p>;
+  if (!state) return <p className="ui-dim">ESTABLISHING LINK…</p>;
 
   const run = async (action: () => Promise<unknown>) => {
     try {
@@ -57,160 +71,129 @@ export function Settings() {
 
   return (
     <div className="settings">
-      <section className="retro-panel">
-        <header className="retro-panel-header">
-          <span className="retro-panel-title">APPEARANCE</span>
-          <select
-            className="retro-select"
-            aria-label="Theme"
+      <UiPanel>
+        <UiPanelHeader>
+          <UiPanelTitle>APPEARANCE</UiPanelTitle>
+          <UiSelect
             value={state.theme}
-            onChange={(e) => void run(() => api.setTheme(e.target.value as Theme))}
-          >
-            {(Object.keys(THEME_LABELS) as Theme[]).map((theme) => (
-              <option key={theme} value={theme}>
-                {THEME_LABELS[theme]}
-              </option>
-            ))}
-          </select>
-        </header>
-        <p className="retro-dim">THE THEME IS SHARED BY EVERY DEVICE THAT OPENS THIS DASHBOARD.</p>
+            label="Theme"
+            options={(Object.keys(THEME_LABELS) as Theme[]).map((theme) => ({ value: theme, label: THEME_LABELS[theme] }))}
+            onChange={(theme) => void run(() => api.setTheme(theme as Theme))}
+          />
+        </UiPanelHeader>
+        <p className="ui-dim">THE THEME IS SHARED BY EVERY DEVICE THAT OPENS THIS DASHBOARD.</p>
         <div className="bulk-bar">
-          <label className="retro-dim">
-            TOPIC LINE{' '}
-            <select
-              className="retro-select"
-              aria-label="Topic line position"
-              value={state.topicPosition}
-              onChange={(e) => void run(() => api.setTopicPosition(e.target.value as TopicPosition))}
-            >
-              <option value="top">UNDER TITLE</option>
-              <option value="bottom">BOTTOM OF FRAME</option>
-            </select>
-          </label>
-          <label className="retro-dim">
-            WIDGET FRAME{' '}
-            <select
-              className="retro-select"
-              aria-label="Widget frame"
-              value={state.widgetFrame}
-              onChange={(e) => void run(() => api.setWidgetFrame(e.target.value as WidgetFrame))}
-            >
-              <option value="framed">FRAMED</option>
-              <option value="frameless">FRAMELESS</option>
-            </select>
-          </label>
+          <span className="ui-dim">TOPIC LINE</span>
+          <UiChoice
+            label="Topic line position"
+            value={state.topicPosition}
+            options={[
+              { value: 'top', label: 'UNDER TITLE' },
+              { value: 'bottom', label: 'BOTTOM OF FRAME' },
+            ]}
+            onChange={(position) => void run(() => api.setTopicPosition(position as TopicPosition))}
+          />
+          <span className="ui-dim">WIDGET FRAME</span>
+          <UiChoice
+            label="Widget frame"
+            value={state.widgetFrame}
+            options={[
+              { value: 'framed', label: 'FRAMED' },
+              { value: 'frameless', label: 'FRAMELESS' },
+            ]}
+            onChange={(frame) => void run(() => api.setWidgetFrame(frame as WidgetFrame))}
+          />
         </div>
-      </section>
+      </UiPanel>
 
-      <section className="retro-panel">
-        <header className="retro-panel-header">
-          <span className="retro-panel-title">MQTT LINK</span>
-          <span className={`retro-plate tone-${state.mqtt.connected ? 'ok' : 'alert'}`}>
-            <span className="retro-led" />
-            {state.mqtt.connected ? 'CONNECTED' : 'DISCONNECTED'}
-          </span>
-        </header>
-        {state.mqtt.error && <p className="retro-alert">{state.mqtt.error}</p>}
-        <p className="retro-dim">{state.topics.length} TOPICS SEEN · {state.topics.filter((t) => t.enabled).length} ENABLED</p>
-      </section>
+      <UiPanel>
+        <UiPanelHeader>
+          <UiPanelTitle>MQTT LINK</UiPanelTitle>
+          <UiStatus tone={state.mqtt.connected ? 'ok' : 'alert'} label={state.mqtt.connected ? 'CONNECTED' : 'DISCONNECTED'} />
+        </UiPanelHeader>
+        {state.mqtt.error && <UiNotice>{state.mqtt.error}</UiNotice>}
+        <p className="ui-dim">{state.topics.length} TOPICS SEEN · {state.topics.filter((t) => t.enabled).length} ENABLED</p>
+      </UiPanel>
 
-      {(error || linkError) && <p className="retro-alert" role="alert">{error ?? linkError}</p>}
+      {(error || linkError) && <UiNotice>{error ?? linkError}</UiNotice>}
 
-      <section className="retro-panel">
-        <header className="retro-panel-header">
-          <span className="retro-panel-title">TOPICS</span>
-          <input
-            className="retro-input topic-search"
+      <UiPanel>
+        <UiPanelHeader>
+          <UiPanelTitle>TOPICS</UiPanelTitle>
+          <UiInput
+            className="topic-search"
             type="search"
             placeholder="Filter by topic or title"
             aria-label="Filter topics"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <select
-            className="retro-select"
-            aria-label="Filter by enabled state"
+          <UiChoice
+            label="Filter by enabled state"
             value={enabledFilter}
-            onChange={(e) => setEnabledFilter(e.target.value as 'all' | 'enabled' | 'disabled')}
-          >
-            <option value="all">ALL</option>
-            <option value="enabled">ENABLED</option>
-            <option value="disabled">DISABLED</option>
-          </select>
-        </header>
+            options={[
+              { value: 'all', label: 'ALL' },
+              { value: 'enabled', label: 'ENABLED' },
+              { value: 'disabled', label: 'DISABLED' },
+            ]}
+            onChange={(value) => setEnabledFilter(value as 'all' | 'enabled' | 'disabled')}
+          />
+        </UiPanelHeader>
         <div className="bulk-bar">
-          <span className="retro-dim">{chosen.length} SELECTED</span>
-          <button type="button" className="retro-button" disabled={chosen.length === 0} onClick={() => void bulkEnable(true)}>
+          <span className="ui-dim">{chosen.length} SELECTED</span>
+          <UiButton disabled={chosen.length === 0} onClick={() => void bulkEnable(true)}>
             ENABLE
-          </button>
-          <button type="button" className="retro-button" disabled={chosen.length === 0} onClick={() => void bulkEnable(false)}>
+          </UiButton>
+          <UiButton disabled={chosen.length === 0} onClick={() => void bulkEnable(false)}>
             DISABLE
-          </button>
-          <select className="retro-select" aria-label="Library for selected widgets" value={bulkLibrary} onChange={(e) => setBulkLibrary(e.target.value)}>
-            <option value="">— choose library —</option>
-            <option value="__default__">USE DEFAULT</option>
-            {state.libraries.map((library) => (
-              <option key={library.id} value={library.id}>
-                {library.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="retro-button"
+          </UiButton>
+          <UiSelect
+            value={bulkLibrary}
+            label="Library for selected widgets"
+            options={[
+              { value: '', label: '— choose library —' },
+              { value: '__default__', label: 'USE DEFAULT' },
+              ...state.libraries.map((library) => ({ value: library.id, label: library.name })),
+            ]}
+            onChange={setBulkLibrary}
+          />
+          <UiButton
             disabled={chosen.length === 0 || bulkLibrary === ''}
-            onClick={() =>
-              void run(() => api.assignLibrary(chosen, bulkLibrary === '__default__' ? null : bulkLibrary))
-            }
+            onClick={() => void run(() => api.assignLibrary(chosen, bulkLibrary === '__default__' ? null : bulkLibrary))}
           >
             APPLY TO SELECTED
-          </button>
+          </UiButton>
         </div>
 
         {state.topics.length === 0 && (
-          <p className="retro-dim">NO MESSAGES RECEIVED YET. CHECK THE BROKER SUBSCRIPTION AND TOPIC FILTER.</p>
+          <p className="ui-dim">NO MESSAGES RECEIVED YET. CHECK THE BROKER SUBSCRIPTION AND TOPIC FILTER.</p>
         )}
 
         {filtering && (
-          <p className="retro-dim">
+          <p className="ui-dim">
             SHOWING {visibleTopics.length} OF {state.topics.length} TOPICS
           </p>
         )}
 
-        <div className="table-scroll">
-          <table className="retro-table">
-            <thead>
-              <tr>
-                <th aria-label="Select" />
-                <th>ON</th>
-                <th>TOPIC / LAST VALUE</th>
-                <th>DETECTED</th>
-                <th>TYPE</th>
-                <th>SYSTEM</th>
-                <th>VISUAL</th>
-                <th>TITLE</th>
-                <th>LIBRARY</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleTopics.map((topic) => (
-                <TopicRow
-                  key={topic.topic}
-                  topic={topic}
-                  selected={selected.has(topic.topic)}
-                  onSelect={() => toggleSelected(topic.topic)}
-                  libraries={state.libraries}
-                  systems={state.systems}
-                  types={state.widgetTypes}
-                  allVisuals={state.allVisuals}
-                  defaultVisuals={state.defaultVisuals}
-                  onSave={(patch) => void run(() => api.updateWidget({ topic: topic.topic, ...patch }))}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+        <UiTable
+          head={['', 'ON', 'TOPIC / LAST VALUE', 'DETECTED', 'TYPE', 'SYSTEM', 'VISUAL', 'TITLE', 'LIBRARY']}
+        >
+          {visibleTopics.map((topic) => (
+            <TopicRow
+              key={topic.topic}
+              topic={topic}
+              selected={selected.has(topic.topic)}
+              onSelect={() => toggleSelected(topic.topic)}
+              libraries={state.libraries}
+              systems={state.systems}
+              types={state.widgetTypes}
+              allVisuals={state.allVisuals}
+              defaultVisuals={state.defaultVisuals}
+              onSave={(patch) => void run(() => api.updateWidget({ topic: topic.topic, ...patch }))}
+            />
+          ))}
+        </UiTable>
+      </UiPanel>
 
       <LibraryPalette libraries={state.libraries} slotNames={state.slotNames} onRun={run} />
     </div>
@@ -242,66 +225,53 @@ function TopicRow({
   return (
     <tr className={topic.enabled ? '' : 'is-disabled'}>
       <td>
-        <input type="checkbox" checked={selected} onChange={onSelect} aria-label={`Select ${topic.topic}`} />
+        <UiCheckbox checked={selected} onChange={onSelect} ariaLabel={`Select ${topic.topic}`} />
       </td>
       <td>
-        <Toggle on={topic.enabled} onChange={(enabled) => onSave({ enabled })} />
+        <UiSwitch checked={topic.enabled} onChange={(enabled) => onSave({ enabled })} label={`Enable ${topic.topic}`} />
       </td>
       <td>
         <div className="topic-name">{topic.topic}</div>
-        <div className="retro-dim topic-value">
+        <div className="ui-dim topic-value">
           {preview(topic.value, topic.payload)} · ×{topic.count}
         </div>
       </td>
       <td>{topic.detectedType}</td>
       <td>
-        <select
-          className="retro-select"
-          aria-label={`Type for ${topic.topic}`}
+        <UiSelect
           value={topic.overrideType ?? ''}
-          onChange={(e) => onSave({ type: e.target.value || null })}
-        >
-          <option value="">AUTO ({topic.detectedType})</option>
-          {types.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
+          label={`Type for ${topic.topic}`}
+          options={[{ value: '', label: `AUTO (${topic.detectedType})` }, ...types.map((type) => ({ value: type, label: type }))]}
+          onChange={(value) => onSave({ type: value || null })}
+        />
       </td>
       <td>
-        <select
-          className="retro-select"
-          aria-label={`System for ${topic.topic}`}
+        <UiSelect
           value={topic.overrideSystem ?? ''}
-          onChange={(e) => onSave({ system: e.target.value || null })}
-        >
-          <option value="">AUTO ({SYSTEM_LABELS[topic.system]})</option>
-          {systems.map((system) => (
-            <option key={system} value={system}>
-              {SYSTEM_LABELS[system as keyof typeof SYSTEM_LABELS]}
-            </option>
-          ))}
-        </select>
+          label={`System for ${topic.topic}`}
+          options={[
+            { value: '', label: `AUTO (${SYSTEM_LABELS[topic.system]})` },
+            ...systems.map((system) => ({ value: system, label: SYSTEM_LABELS[system as keyof typeof SYSTEM_LABELS] })),
+          ]}
+          onChange={(value) => onSave({ system: value || null })}
+        />
       </td>
       <td>
-        <select
-          className="retro-select"
-          aria-label={`Visual for ${topic.topic}`}
+        <UiSelect
           value={topic.overrideVisual ?? ''}
-          onChange={(e) => onSave({ visual: e.target.value || null })}
-        >
-          <option value="">AUTO ({VISUAL_LABELS[defaultVisuals[topic.type]] ?? defaultVisuals[topic.type]})</option>
-          {allVisuals.map((visual) => (
-            <option key={visual} value={visual}>
-              {VISUAL_LABELS[visual] ?? visual}
-            </option>
-          ))}
-        </select>
+          label={`Visual for ${topic.topic}`}
+          options={[
+            {
+              value: '',
+              label: `AUTO (${VISUAL_LABELS[defaultVisuals[topic.type]] ?? defaultVisuals[topic.type]})`,
+            },
+            ...allVisuals.map((visual) => ({ value: visual, label: VISUAL_LABELS[visual] ?? visual })),
+          ]}
+          onChange={(value) => onSave({ visual: value || null })}
+        />
       </td>
       <td>
-        <input
-          className="retro-input"
+        <UiInput
           aria-label={`Title for ${topic.topic}`}
           value={title}
           placeholder={topic.topic.split('/').pop()}
@@ -312,19 +282,12 @@ function TopicRow({
         />
       </td>
       <td>
-        <select
-          className="retro-select"
-          aria-label={`Library for ${topic.topic}`}
+        <UiSelect
           value={topic.libraryId ?? ''}
-          onChange={(e) => onSave({ libraryId: e.target.value || null })}
-        >
-          <option value="">DEFAULT</option>
-          {libraries.map((library) => (
-            <option key={library.id} value={library.id}>
-              {library.name}
-            </option>
-          ))}
-        </select>
+          label={`Library for ${topic.topic}`}
+          options={[{ value: '', label: 'DEFAULT' }, ...libraries.map((library) => ({ value: library.id, label: library.name }))]}
+          onChange={(value) => onSave({ libraryId: value || null })}
+        />
       </td>
     </tr>
   );
@@ -352,45 +315,49 @@ function LibraryPalette({
     });
 
   return (
-    <section className="retro-panel">
-      <header className="retro-panel-header">
-        <span className="retro-panel-title">COMPONENT LIBRARIES</span>
-      </header>
-      <p className="retro-dim">
+    <UiPanel>
+      <UiPanelHeader>
+        <UiPanelTitle>COMPONENT LIBRARIES</UiPanelTitle>
+      </UiPanelHeader>
+      <p className="ui-dim">
         PASTE A SHADCN REGISTRY ITEM URL OR A GITHUB REPOSITORY. THE SERVER FETCHES AND BUNDLES IT. ITS CODE RUNS IN YOUR
         BROWSER.
       </p>
 
       <div className="palette-form">
-        <input className="retro-input" placeholder="https://www.ff.bio/r/eva-all.json or https://github.com/owner/repo" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Library URL" />
-        <input className="retro-input" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} aria-label="Library name" />
-        <label className="retro-check">
-          <input type="checkbox" checked={trusted} onChange={(e) => setTrusted(e.target.checked)} />
-          I trust this source. Its code will run in this dashboard.
-        </label>
+        <UiInput
+          placeholder="https://www.ff.bio/r/eva-all.json or https://github.com/owner/repo"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          aria-label="Library URL"
+        />
+        <UiInput placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} aria-label="Library name" />
+        <UiCheckbox
+          checked={trusted}
+          onChange={setTrusted}
+          label="I trust this source. Its code will run in this dashboard."
+        />
         <div className="palette-actions">
-          <button type="button" className="retro-button" disabled={!trusted || !url.trim()} onClick={() => void addLibrary(url.trim(), name.trim())}>
+          <UiButton disabled={!trusted || !url.trim()} onClick={() => void addLibrary(url.trim(), name.trim())}>
             ADD LIBRARY
-          </button>
-          <button
-            type="button"
-            className="retro-button"
+          </UiButton>
+          <UiButton
             onClick={() => {
               setUrl('https://www.ff.bio/r/eva-all.json');
               setName('Evangelion UI');
             }}
           >
             PRESET: EVANGELION UI
-          </button>
+          </UiButton>
         </div>
       </div>
 
-      {libraries.length === 0 && <p className="retro-dim">NO LIBRARIES INSTALLED.</p>}
+      {libraries.length === 0 && <p className="ui-dim">NO LIBRARIES INSTALLED.</p>}
 
       {libraries.map((library) => (
         <LibraryCard key={library.id} library={library} slotNames={slotNames} onRun={onRun} />
       ))}
-    </section>
+    </UiPanel>
   );
 }
 
@@ -403,25 +370,20 @@ function LibraryCard({
   slotNames: SlotName[];
   onRun: (action: () => Promise<unknown>) => Promise<void>;
 }) {
+  const tone = library.status === 'ready' ? 'ok' : library.status === 'error' ? 'alert' : 'warn';
   return (
     <article className="library-card">
       <header className="library-header">
         <span className="library-name">{library.name}</span>
-        <span className="retro-dim">{library.kind.toUpperCase()}</span>
-        <span className={`retro-plate tone-${library.status === 'ready' ? 'ok' : library.status === 'error' ? 'alert' : 'warn'}`}>
-          <span className="retro-led" />
-          {library.status.toUpperCase()}
-        </span>
-        {library.isDefault && <span className="retro-tag">DEFAULT</span>}
+        <span className="ui-dim">{library.kind.toUpperCase()}</span>
+        <UiStatus tone={tone} label={library.status.toUpperCase()} />
+        {library.isDefault && <UiTag>DEFAULT</UiTag>}
         <span className="library-actions">
           {!library.isDefault && library.status === 'ready' && (
-            <button type="button" className="retro-button" onClick={() => void onRun(() => api.updateLibrary(library.id, { isDefault: true }))}>
-              SET DEFAULT
-            </button>
+            <UiButton onClick={() => void onRun(() => api.updateLibrary(library.id, { isDefault: true }))}>SET DEFAULT</UiButton>
           )}
-          <button
-            type="button"
-            className="retro-button retro-danger"
+          <UiButton
+            variant="danger"
             onClick={() => {
               if (window.confirm(`Remove ${library.name}? Widgets using it fall back to the default.`)) {
                 void onRun(() => api.deleteLibrary(library.id));
@@ -429,30 +391,23 @@ function LibraryCard({
             }}
           >
             REMOVE
-          </button>
+          </UiButton>
         </span>
       </header>
 
-      {library.error && <p className="retro-alert">{library.error}</p>}
+      {library.error && <UiNotice>{library.error}</UiNotice>}
 
       {library.status === 'ready' && (
         <div className="slot-grid">
           {slotNames.map((slot) => (
             <label key={slot} className="slot-field">
-              <span className="retro-dim">{slot}</span>
-              <select
-                className="retro-select"
-                aria-label={`${library.name} ${slot} slot`}
+              <span className="ui-dim">{slot}</span>
+              <UiSelect
                 value={library.slots[slot] ?? ''}
-                onChange={(e) => void onRun(() => api.updateLibrary(library.id, { slots: { [slot]: e.target.value || null } }))}
-              >
-                <option value="">— built-in —</option>
-                {library.exports.map((exported) => (
-                  <option key={exported} value={exported}>
-                    {exported}
-                  </option>
-                ))}
-              </select>
+                label={`${library.name} ${slot} slot`}
+                options={[{ value: '', label: '— built-in —' }, ...library.exports.map((exported) => ({ value: exported, label: exported }))]}
+                onChange={(value) => void onRun(() => api.updateLibrary(library.id, { slots: { [slot]: value || null } }))}
+              />
             </label>
           ))}
         </div>

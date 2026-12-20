@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { DashboardProvider, useDashboard } from './state/DashboardContext';
 import { Dashboard } from './pages/Dashboard';
 import { Settings } from './pages/Settings';
+import { UiButton, UiStatus, UiTabs } from './ui/kit';
 import type { Theme } from './types';
 
 type Page = 'dashboard' | 'settings';
@@ -17,7 +18,7 @@ export function App() {
 }
 
 function Shell() {
-  const { state } = useDashboard();
+  const { state, libraryComponent } = useDashboard();
   const [page, setPage] = useState<Page>('dashboard');
   const [editing, setEditing] = useState(false);
   const linked = state?.mqtt.connected ?? false;
@@ -28,29 +29,30 @@ function Shell() {
     document.documentElement.dataset.frame = state?.widgetFrame ?? 'framed';
   }, [theme, state?.widgetFrame]);
 
-  return (
+  const app = (
     <div className="app">
       <header className="app-header">
         <div className="app-title">
           <span className="app-title-main">{TITLE.main}</span>
           <span className="app-title-sub">{TITLE.sub}</span>
         </div>
-        <span className={`retro-plate tone-${linked ? 'ok' : 'alert'}`}>
-          <span className="retro-led" />
-          {linked ? 'LINK OK' : 'NO LINK'}
-        </span>
+        <UiStatus tone={linked ? 'ok' : 'alert'} label={linked ? 'LINK OK' : 'NO LINK'} />
         <nav className="page-nav" aria-label="Pages">
-          <button type="button" className={`retro-tab ${page === 'dashboard' ? 'is-active' : ''}`} onClick={() => setPage('dashboard')}>
-            DASHBOARD
-          </button>
-          <button type="button" className={`retro-tab ${page === 'settings' ? 'is-active' : ''}`} onClick={() => setPage('settings')}>
-            SETTINGS
-          </button>
-          {page === 'dashboard' && (
-            <button type="button" className={`retro-tab ${editing ? 'is-active' : ''}`} onClick={() => setEditing(!editing)}>
-              {editing ? 'DONE' : 'EDIT'}
-            </button>
-          )}
+          <UiTabs
+            items={[
+              { value: 'dashboard', label: 'DASHBOARD' },
+              { value: 'settings', label: 'SETTINGS' },
+            ]}
+            value={page}
+            onChange={(next) => setPage(next as Page)}
+            trailing={
+              page === 'dashboard' ? (
+                <UiButton variant="tab" active={editing} onClick={() => setEditing(!editing)}>
+                  {editing ? 'DONE' : 'EDIT'}
+                </UiButton>
+              ) : null
+            }
+          />
         </nav>
       </header>
       <main className="app-main">
@@ -58,4 +60,8 @@ function Shell() {
       </main>
     </div>
   );
+
+  // EVA's components are styled by the Evangelion shell, so the whole app goes inside it.
+  const EvaShell = theme === 'eva' ? libraryComponent('Shell') : null;
+  return EvaShell ? <EvaShell theme="original">{app as ReactNode}</EvaShell> : app;
 }

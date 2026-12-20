@@ -82,7 +82,7 @@ function serializeLibrary(row: LibraryRow) {
   };
 }
 
-export const THEMES = ['station', 'nostromo'] as const;
+export const THEMES = ['station', 'nostromo', 'eva'] as const;
 
 export const TOPIC_POSITIONS = ['top', 'bottom'] as const;
 export const WIDGET_FRAMES = ['framed', 'frameless'] as const;

@@ -2,7 +2,8 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { useDashboard } from '../state/DashboardContext';
 import type { SlotName, TopicInfo } from '../types';
 import type { SlotProps } from '../libs/slots';
-import { Plate, Readout, Sparkline, Toggle, type PlateTone } from './builtin';
+import type { PlateTone } from './builtin';
+import { UiReadout, UiSparkline, UiStatus, UiSwitch, useEva } from '../ui/kit';
 import { formatNumber, isActive, isClosed, isOn, isOnline, numberOf, primaryNumber, preview } from './values';
 import type { HistoryRow } from '../types';
 
@@ -21,32 +22,54 @@ export function WidgetPanel({
   onExpand?: () => void;
 }) {
   const { topic: lookup, valueOf, renderSlot, state } = useDashboard();
+  const eva = useEva();
   const info = lookup(topic);
   if (!info) return null;
 
   const topicPosition = state?.topicPosition ?? 'top';
-  const topicLine = <span className="retro-panel-topic">{topic}</span>;
   const value = valueOf(topic);
-  const body = (
-    <div className="retro-panel-body">
-      <WidgetBody info={info} value={value} />
-    </div>
+  const title = info.title ?? topic;
+  const body = <WidgetBody info={info} value={value} />;
+  // Under EVA the whole app already sits in an Evangelion shell, so widgets don't add another.
+  const shown = eva ? body : (renderSlot(topic, 'Shell', { children: <div className="retro-panel-body">{body}</div> }) ?? <div className="retro-panel-body">{body}</div>);
+  const titleNode = onExpand ? (
+    <button type="button" className={eva ? 'eu-dash-card-title ui-title-button' : 'retro-panel-title retro-panel-title-button'} onClick={onExpand}>
+      {title}
+    </button>
+  ) : (
+    <span className={eva ? 'eu-dash-card-title' : 'retro-panel-title'}>{title}</span>
   );
+  const topicLine = <span className={eva ? 'ui-topic' : 'retro-panel-topic'}>{topic}</span>;
+
+  if (eva) {
+    return (
+      <section className={`eu-dash-card widget widget-${info.type}`} aria-label={title}>
+        <header className="eu-dash-card-head">
+          <div className="ui-heading">
+            {titleNode}
+            {topicPosition === 'top' && topicLine}
+          </div>
+        </header>
+        <div className="eu-dash-card-body">{shown}</div>
+        {(topicPosition === 'bottom' || children) && (
+          <footer className="ui-footer">
+            {topicPosition === 'bottom' && topicLine}
+            {children}
+          </footer>
+        )}
+      </section>
+    );
+  }
+
   return (
-    <section className={`retro-panel widget widget-${info.type}`} aria-label={info.title ?? topic}>
+    <section className={`retro-panel widget widget-${info.type}`} aria-label={title}>
       <header className="retro-panel-header">
         <div className="retro-panel-heading">
-          {onExpand ? (
-            <button type="button" className="retro-panel-title retro-panel-title-button" onClick={onExpand}>
-              {info.title ?? topic}
-            </button>
-          ) : (
-            <span className="retro-panel-title">{info.title ?? topic}</span>
-          )}
+          {titleNode}
           {topicPosition === 'top' && topicLine}
         </div>
       </header>
-      {renderSlot(topic, 'Shell', { children: body }) ?? body}
+      {shown}
       {(topicPosition === 'bottom' || children) && (
         <footer className="retro-panel-footer">
           {topicPosition === 'bottom' && topicLine}
@@ -96,7 +119,7 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
   const rows = historyOf(info.topic);
   const on = isOn(value);
   const change = (next: boolean) => command(info.topic, next ? 'ON' : 'OFF');
-  const toggle = slot('Switch', { checked: on, onChange: change }, <Toggle on={on} onChange={change} />);
+  const toggle = slot('Switch', { checked: on, onChange: change }, <UiSwitch checked={on} onChange={change} label={info.title ?? info.topic} />);
   // A chart needs at least two samples; topics without numeric history fall back to the sparkline.
   const chart = (name: SlotName, props: SlotProps, fallback: ReactNode) =>
     rows.length >= 2 ? slot(name, props, fallback) : fallback;
@@ -107,7 +130,7 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
 
     case 'levels': {
       const power = numberOf(value, 'power');
-      const fallback = power === undefined ? null : <Readout label="POWER" value={formatNumber(power)} unit="W" />;
+      const fallback = power === undefined ? null : <UiReadout label="POWER" value={formatNumber(power)} unit="W" />;
       const levels =
         power === undefined
           ? null
@@ -134,13 +157,13 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
               slot(
                 'StatTile',
                 { label: 'TEMP', value: formatNumber(temperature), unit: '°C' },
-                <Readout label="TEMP" value={formatNumber(temperature)} unit="°C" />,
+                <UiReadout label="TEMP" value={formatNumber(temperature)} unit="°C" />,
               )}
             {humidity !== undefined &&
               slot(
                 'Meter',
                 { value: humidity, min: 0, max: 100, label: 'HUMIDITY' },
-                <Readout label="HUMIDITY" value={formatNumber(humidity, 0)} unit="%" />,
+                <UiReadout label="HUMIDITY" value={formatNumber(humidity, 0)} unit="%" />,
               )}
           </>
         );
@@ -154,14 +177,14 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
               slot(
                 'StatTile',
                 { label: 'POWER', value: formatNumber(power), unit: 'W' },
-                <Readout label="POWER" value={formatNumber(power)} unit="W" />,
+                <UiReadout label="POWER" value={formatNumber(power)} unit="W" />,
               )}
           </>
         );
       }
       const reading = primaryNumber(value);
       const text = reading === undefined ? preview(value, null) : formatNumber(reading, 2);
-      return slot('StatTile', { label: 'READING', value: text }, <Readout label="READING" value={text} />);
+      return slot('StatTile', { label: 'READING', value: text }, <UiReadout label="READING" value={text} />);
     }
 
     case 'area': {
@@ -171,13 +194,13 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
       return (
         <>
           <div className="readout-row">
-            {temperature !== undefined && <Readout label="TEMP" value={formatNumber(temperature)} unit="°C" />}
-            {humidity !== undefined && <Readout label="HUMIDITY" value={formatNumber(humidity, 0)} unit="%" />}
+            {temperature !== undefined && <UiReadout label="TEMP" value={formatNumber(temperature)} unit="°C" />}
+            {humidity !== undefined && <UiReadout label="HUMIDITY" value={formatNumber(humidity, 0)} unit="%" />}
           </div>
           {chart(
             'AreaChart',
             { data: chartRows(rows), xKey: 'time', series, height },
-            <Sparkline values={rows.map((r) => r.temperature ?? r.value).filter((v): v is number => v !== undefined)} />,
+            <UiSparkline values={rows.map((r) => r.temperature ?? r.value).filter((v): v is number => v !== undefined)} />,
           )}
         </>
       );
@@ -189,11 +212,11 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
       const key = series[0]?.key;
       return (
         <>
-          {reading !== undefined && <Readout label="READING" value={formatNumber(reading, 2)} />}
+          {reading !== undefined && <UiReadout label="READING" value={formatNumber(reading, 2)} />}
           {chart(
             'LineChart',
             { data: chartRows(rows), xKey: 'time', series, height },
-            <Sparkline values={key ? rows.map((r) => r[key]) : []} />,
+            <UiSparkline values={key ? rows.map((r) => r[key]) : []} />,
           )}
         </>
       );
@@ -210,13 +233,13 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
       return slot(
         'Waveform',
         { phase, title: 'SIGNAL', readout: { label: 'READING', value: text }, height },
-        <Readout label="READING" value={text} />,
+        <UiReadout label="READING" value={text} />,
       );
     }
 
     case 'plate': {
       const { tone, label } = statusOf(info, value);
-      return slot('StatusPlate', { tone, label }, <Plate tone={tone} label={label} />);
+      return slot('StatusPlate', { tone, label }, <UiStatus tone={tone} label={label} />);
     }
 
     case 'hex': {
@@ -224,7 +247,7 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
       return slot(
         'HexField',
         { mode: alarm ? 'breach' : 'operation', intensity: alarm ? 90 : 40, title: label },
-        <Plate tone={tone} label={label} />,
+        <UiStatus tone={tone} label={label} />,
       );
     }
 
@@ -233,15 +256,15 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
       return (
         <>
           {slot('AlertFlash', { variant: 'alert', open: alarm, word: label }, null)}
-          <Plate tone={tone} label={label} />
+          <UiStatus tone={tone} label={label} />
         </>
       );
     }
 
     case 'raw':
-      return <pre className="retro-raw">{preview(value, null)}</pre>;
+      return <pre className="ui-raw">{preview(value, null)}</pre>;
 
     default:
-      return <Plate tone="neutral" label="UNSUPPORTED" />;
+      return <UiStatus tone="neutral" label="UNSUPPORTED" />;
   }
 }

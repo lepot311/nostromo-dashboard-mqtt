@@ -221,7 +221,7 @@ input {
   overflow-wrap: anywhere;
 }
 
-.retro-dim {
+.ui-dim {
   color: var(--ink-dim);
   font-size: 13px;
   letter-spacing: 0.08em;
@@ -628,6 +628,45 @@ input {
   --font-mono: 'VT323', ui-monospace, monospace;
 }
 
+/* EVA: a copy of NOSTROMO's look. Its components come from the Evangelion library, rendered inside its shell. */
+/* EVA: Evangelion's own palette and font families, taken from its .eu-shell tokens. */
+:root[data-theme='eva'] {
+  --bg: #060405;
+  --bg-panel: #0b0607;
+  --ink: #f4e8dc;
+  --ink-dim: rgba(244, 232, 220, 0.62);
+  --ink-hot: #f08724;
+  --ok: #5ee39b;
+  --warn: #f08724;
+  --alert: #e31c18;
+  --line: rgba(240, 135, 36, 0.5);
+  --glow: 0 0 12px rgba(240, 135, 36, 0.42);
+  --font-display: var(--eva-display);
+  --font-mono: var(--eva-mono);
+  --eva-display: 'League Gothic', ui-sans-serif, sans-serif;
+  --eva-mono: 'Share Tech Mono', ui-monospace, monospace;
+  --eva-type: 'Courier Prime', ui-monospace, monospace;
+  --eva-geist: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --eva-geist-mono: 'Geist Mono', ui-monospace, monospace;
+  --eva-serif: 'Newsreader', serif;
+  --eva-mincho: 'Shippori Mincho B1', serif;
+  --eva-telop: 'Barlow Condensed', sans-serif;
+  --eva-wide: 'Archivo', sans-serif;
+}
+
+/* The Evangelion shell redefines its own font variables; point them at the families loaded for EVA. */
+:root[data-theme='eva'] .eu-shell {
+  --eva-display: 'League Gothic', ui-sans-serif, sans-serif;
+  --eva-mono: 'Share Tech Mono', ui-monospace, monospace;
+  --eva-type: 'Courier Prime', ui-monospace, monospace;
+  --eva-geist: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --eva-geist-mono: 'Geist Mono', ui-monospace, monospace;
+}
+
+:root[data-theme='eva'] body::after {
+  display: none;
+}
+
 /* VT323 is a small pixel face; size it up to match the other theme's readability. */
 :root[data-theme='nostromo'] body {
   font-size: 20px;
@@ -882,4 +921,69 @@ input {
   height: auto;
   display: flex;
   flex-direction: column;
+}
+
+/* EVA tables keep their columns; the table-scroll box above scrolls them sideways. */
+.table-scroll .eu-table {
+  min-width: 1000px;
+  width: 100%;
+}
+
+/* The Evangelion wrapper clips its table; let it grow to the table's width so the scroll box can scroll. */
+.table-scroll > .eu-table-wrap {
+  overflow: visible;
+  width: max-content;
+  min-width: 100%;
+}
+
+/* Neutral classes shared by every theme. They take colour and font from the theme tokens. */
+.ui-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-topic {
+  font-size: 12px;
+  color: var(--ink-dim);
+  overflow-wrap: anywhere;
+}
+
+.ui-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.ui-title-button {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.ui-raw {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink-dim);
+}
+
+.ui-readout-value {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+}
+
+.ui-readout-unit {
+  font-size: 16px;
+  color: var(--ink-hot);
 }

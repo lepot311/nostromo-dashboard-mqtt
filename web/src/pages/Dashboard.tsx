@@ -15,6 +15,7 @@ import {
 import { api } from '../api';
 import { useDashboard } from '../state/DashboardContext';
 import { ChartHeightContext, WidgetPanel } from '../widgets/Widget';
+import { UiButton, UiNotice, UiSelect, UiTabs } from '../ui/kit';
 import type { GroupInfo, ViewInfo } from '../types';
 
 /** Where a dragged widget should land. */
@@ -106,7 +107,7 @@ export function Dashboard({ editing }: { editing: boolean }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  if (!state) return <p className="retro-dim">ESTABLISHING LINK…</p>;
+  if (!state) return <p className="ui-dim">ESTABLISHING LINK…</p>;
 
   const run = async (action: () => Promise<unknown>) => {
     try {
@@ -162,50 +163,40 @@ export function Dashboard({ editing }: { editing: boolean }) {
     >
       <div className="dashboard">
         <nav className="view-bar" aria-label="Views">
-          {state.views.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              className={`retro-tab ${v.id === view?.id ? 'is-active' : ''}`}
-              onClick={() => setActiveViewId(v.id)}
-            >
-              {v.name.toUpperCase()}
-            </button>
-          ))}
-          <button type="button" className="retro-tab" onClick={createView}>
-            + VIEW
-          </button>
+          <UiTabs
+            items={state.views.map((v) => ({ value: String(v.id), label: v.name.toUpperCase() }))}
+            value={view ? String(view.id) : null}
+            onChange={(value) => setActiveViewId(Number(value))}
+            trailing={<UiButton variant="tab" onClick={createView}>+ VIEW</UiButton>}
+          />
         </nav>
 
-        {error && <p className="retro-alert" role="alert">{error}</p>}
+        {error && <UiNotice>{error}</UiNotice>}
 
-        {!view && <p className="retro-dim">NO VIEWS CONFIGURED. CREATE ONE WITH + VIEW.</p>}
+        {!view && <p className="ui-dim">NO VIEWS CONFIGURED. CREATE ONE WITH + VIEW.</p>}
 
         {view && (
           <>
             <div className="view-actions">
-              <span className="retro-dim">VIEW // {view.name.toUpperCase()}</span>
-              <button
-                type="button"
-                className="retro-button"
+              <span className="ui-dim">VIEW // {view.name.toUpperCase()}</span>
+              <UiButton
+                hidden={!editing}
                 onClick={() => {
                   const name = window.prompt('Group name');
                   if (name?.trim()) void run(() => api.createGroup(view.id, name.trim()));
                 }}
-                hidden={!editing}
               >
                 + GROUP
-              </button>
-              <button
-                type="button"
-                className="retro-button retro-danger"
+              </UiButton>
+              <UiButton
+                variant="danger"
                 hidden={!editing}
                 onClick={() => {
                   if (window.confirm(`Delete view "${view.name}"?`)) void run(() => api.deleteView(view.id));
                 }}
               >
                 DELETE VIEW
-              </button>
+              </UiButton>
             </div>
 
             {view.groups.map((group) => {
@@ -213,30 +204,26 @@ export function Dashboard({ editing }: { editing: boolean }) {
               return (
                 <section key={group.id} className="group">
                   <header className="group-header">
-                    <button
-                      type="button"
-                      className="retro-button group-toggle"
+                    <UiButton
+                      className="group-toggle"
                       aria-expanded={!group.collapsed}
                       onClick={() => void run(() => api.updateGroup(group.id, { collapsed: !group.collapsed }))}
                     >
                       {group.collapsed ? '▸' : '▾'} {group.name.toUpperCase()}{' '}
-                      <span className="retro-dim">[{visible.length}]</span>
-                    </button>
+                      <span className="ui-dim">[{visible.length}]</span>
+                    </UiButton>
                     {editing && (
                       <span className="group-edit">
-                        <button
-                          type="button"
-                          className="retro-button"
+                        <UiButton
                           onClick={() => {
                             const name = window.prompt('Rename group', group.name);
                             if (name?.trim()) void run(() => api.updateGroup(group.id, { name: name.trim() }));
                           }}
                         >
                           RENAME
-                        </button>
-                        <button
-                          type="button"
-                          className="retro-button retro-danger"
+                        </UiButton>
+                        <UiButton
+                          variant="danger"
                           onClick={() => {
                             if (window.confirm(`Delete group "${group.name}"? Widgets stay enabled.`)) {
                               void run(() => api.deleteGroup(group.id));
@@ -244,7 +231,7 @@ export function Dashboard({ editing }: { editing: boolean }) {
                           }}
                         >
                           DELETE
-                        </button>
+                        </UiButton>
                         <AddToGroup options={ungrouped} label="ADD WIDGET…" onPick={(topic) => void moveTopic(topic, group)} />
                       </span>
                     )}
@@ -284,7 +271,7 @@ export function Dashboard({ editing }: { editing: boolean }) {
                           </Fragment>
                         );
                       })}
-                      {visible.length === 0 && <p className="retro-dim">NO WIDGETS IN THIS GROUP</p>}
+                      {visible.length === 0 && <p className="ui-dim">NO WIDGETS IN THIS GROUP</p>}
                       <EndDrop groupId={group.id} editing={editing} />
                     </div>
                   )}
@@ -295,7 +282,7 @@ export function Dashboard({ editing }: { editing: boolean }) {
             {(ungrouped.length > 0 || editing) && (
               <section className="group">
                 <header className="group-header">
-                  <span className="retro-dim">UNGROUPED [{ungrouped.length}]</span>
+                  <span className="ui-dim">UNGROUPED [{ungrouped.length}]</span>
                 </header>
                 <UngroupedDrop editing={editing}>
                   {ungrouped.map((topic) => (
@@ -368,9 +355,9 @@ function ExpandedWidget({ topic, onClose }: { topic: string; onClose: () => void
 
   return (
     <div className="widget-overlay" role="dialog" aria-modal="true" aria-label={topic}>
-      <button type="button" className="retro-button widget-overlay-close" onClick={() => onClose()}>
+      <UiButton className="widget-overlay-close" onClick={() => onClose()}>
         ✕
-      </button>
+      </UiButton>
       <div className="widget-overlay-body" ref={bodyRef}>
         <ChartHeightContext.Provider value={chartHeight}>
           <WidgetPanel topic={topic} />
@@ -465,19 +452,12 @@ function UngroupedDrop({ editing, children }: { editing: boolean; children: Reac
 function AddToGroup({ options, label, onPick }: { options: string[]; label: string; onPick: (topic: string) => void }) {
   if (options.length === 0) return null;
   return (
-    <select
-      className="retro-select"
-      aria-label={label}
+    <UiSelect
       value=""
-      onChange={(event) => event.target.value && onPick(event.target.value)}
-    >
-      <option value="">{label}</option>
-      {options.map((topic) => (
-        <option key={topic} value={topic}>
-          {topic}
-        </option>
-      ))}
-    </select>
+      label={label}
+      options={[{ value: '', label }, ...options.map((topic) => ({ value: topic, label: topic }))]}
+      onChange={(topic) => topic && onPick(topic)}
+    />
   );
 }
 
@@ -491,21 +471,14 @@ function MoveWidget({
   onPick: (target: GroupInfo | null) => void;
 }) {
   return (
-    <select
-      className="retro-select"
-      aria-label="Move widget to group"
-      value={currentId ?? ''}
-      onChange={(event) => {
-        const id = event.target.value === '' ? null : Number(event.target.value);
+    <UiSelect
+      value={currentId === null ? '' : String(currentId)}
+      label="Move widget to group"
+      options={[{ value: '', label: 'UNGROUPED' }, ...groups.map((g) => ({ value: String(g.id), label: g.name.toUpperCase() }))]}
+      onChange={(value) => {
+        const id = value === '' ? null : Number(value);
         onPick(groups.find((g) => g.id === id) ?? null);
       }}
-    >
-      <option value="">UNGROUPED</option>
-      {groups.map((group) => (
-        <option key={group.id} value={group.id}>
-          {group.name.toUpperCase()}
-        </option>
-      ))}
-    </select>
+    />
   );
 }

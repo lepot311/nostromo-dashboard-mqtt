@@ -14,6 +14,8 @@ interface DashboardContextValue {
   /** Latest value for a topic: live over WebSocket when available, otherwise the last snapshot. */
   valueOf: (name: string) => unknown;
   command: (name: string, state: 'ON' | 'OFF') => Promise<void>;
+  /** The default library's component for a slot, such as its Shell. Null when no library provides it. */
+  libraryComponent: (slot: SlotName) => Parameters<typeof renderSlotComponent>[1] | null;
   /** Returns the library's component for a widget's slot, or null to fall back to built-in rendering. */
   renderSlot: (topicName: string, slot: SlotName, props: SlotProps) => ReactNode | null;
 }
@@ -134,9 +136,19 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     [state, modules],
   );
 
+  const libraryComponent = useCallback(
+    (slot: SlotName) => {
+      const library = state?.libraries.find((l) => l.isDefault && l.status === 'ready');
+      const exportName = library && library.slots[slot];
+      if (!library || !exportName) return null;
+      return (modules[library.id]?.[exportName] as Parameters<typeof renderSlotComponent>[1] | undefined) ?? null;
+    },
+    [state, modules],
+  );
+
   const value = useMemo<DashboardContextValue>(
-    () => ({ state, error, refresh, topic, historyOf, valueOf, command, renderSlot }),
-    [state, error, refresh, topic, historyOf, valueOf, command, renderSlot],
+    () => ({ state, error, refresh, topic, historyOf, valueOf, command, renderSlot, libraryComponent }),
+    [state, error, refresh, topic, historyOf, valueOf, command, renderSlot, libraryComponent],
   );
 
   return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;

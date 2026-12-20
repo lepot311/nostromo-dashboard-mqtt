@@ -19,13 +19,14 @@ export interface HistoryRow {
   [field: string]: number;
 }
 
-export type Theme = 'station' | 'nostromo';
+export type Theme = 'station' | 'nostromo' | 'eva';
 export type TopicPosition = 'top' | 'bottom';
 export type WidgetFrame = 'framed' | 'frameless';
 
 export const THEME_LABELS: Record<Theme, string> = {
   station: '80s STATION',
   nostromo: '1979 NOSTROMO',
+  eva: 'EVA',
 };
 
 export const VISUAL_LABELS: Record<string, string> = {
