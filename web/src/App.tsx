@@ -35,6 +35,12 @@ function Shell() {
     document.documentElement.dataset.frame = state?.widgetFrame ?? 'framed';
   }, [theme, state?.widgetFrame]);
 
+  /** Enters or leaves browser fullscreen. Needs a tap, which is why it hangs off the title. */
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen().catch(() => undefined);
+  };
+
   /** Switches page from the menu, closing the menu. */
   const go = (next: Page) => {
     setPage(next);
@@ -52,7 +58,16 @@ function Shell() {
   const app = (
     <div className="app">
       <header className="app-header">
-        <div className="app-title">
+        <div
+          className="app-title"
+          role="button"
+          tabIndex={0}
+          title="Toggle fullscreen"
+          onClick={toggleFullscreen}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') toggleFullscreen();
+          }}
+        >
           <span className="app-title-main">{state?.appTitle ?? TITLE.main}</span>
           <span className="app-title-sub">{TITLE.sub}</span>
         </div>

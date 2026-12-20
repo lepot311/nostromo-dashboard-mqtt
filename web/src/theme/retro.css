@@ -70,6 +70,7 @@ input {
   display: flex;
   flex-direction: column;
   line-height: 1;
+  cursor: pointer;
 }
 
 .app-title-main {
