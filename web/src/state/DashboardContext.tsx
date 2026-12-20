@@ -19,6 +19,8 @@ interface DashboardContextValue {
   error: string | null;
   refresh: () => Promise<void>;
   topic: (name: string) => TopicInfo | undefined;
+  /** True while a topic shows a value saved before a restart, until it publishes again. */
+  isCached: (name: string) => boolean;
   /** When each topic last sent a message, in ms since the epoch. */
   activity: Record<string, number>;
   /** Recent MQTT messages of every topic, newest first. */
@@ -142,6 +144,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   const topic = useCallback((name: string) => state?.topics.find((t) => t.topic === name), [state]);
 
+  const isCached = useCallback(
+    (name: string) => !!state?.topics.find((t) => t.topic === name)?.cached && !(name in live),
+    [state, live],
+  );
+
   const historyOf = useCallback((name: string) => history[name] ?? NO_HISTORY, [history]);
 
   const valueOf = useCallback(
@@ -188,8 +195,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<DashboardContextValue>(
-    () => ({ state, error, refresh, topic, activity, feed, messageCount, historyOf, valueOf, command, renderSlot, libraryComponent }),
-    [state, error, refresh, topic, activity, feed, messageCount, historyOf, valueOf, command, renderSlot, libraryComponent],
+    () => ({ state, error, refresh, topic, isCached, activity, feed, messageCount, historyOf, valueOf, command, renderSlot, libraryComponent }),
+    [state, error, refresh, topic, isCached, activity, feed, messageCount, historyOf, valueOf, command, renderSlot, libraryComponent],
   );
 
   return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;

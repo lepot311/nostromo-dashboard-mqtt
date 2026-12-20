@@ -53,6 +53,7 @@ history.start();
 // Write any queued samples before the container stops.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    mqttService.saveValues();
     history.stop();
     process.exit(0);
   });

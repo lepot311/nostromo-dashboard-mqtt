@@ -21,10 +21,11 @@ export function WidgetPanel({
   /** When set, the title opens the widget full screen. */
   onExpand?: () => void;
 }) {
-  const { topic: lookup, valueOf, renderSlot, state } = useDashboard();
+  const { topic: lookup, valueOf, renderSlot, state, isCached } = useDashboard();
   const eva = useEva();
   const info = lookup(topic);
   if (!info) return null;
+  const cached = isCached(topic);
 
   const topicPosition = state?.topicPosition ?? 'top';
   const value = valueOf(topic);
@@ -62,7 +63,7 @@ export function WidgetPanel({
   }
 
   return (
-    <section className={`retro-panel widget widget-${info.type}`} aria-label={title}>
+    <section className={`retro-panel widget widget-${info.type}${cached ? ' is-cached' : ''}`} aria-label={title}>
       <header className="retro-panel-header">
         <div className="retro-panel-heading">
           {titleNode}
@@ -225,18 +226,26 @@ function WidgetBody({ info, value }: { info: TopicInfo; value: unknown }) {
       );
     }
 
-    case 'timeline': {
-      // On/off history as a stepped area chart. Switches keep their control; status types keep their plate.
+    case 'timeline':
+    case 'statusline': {
+      // On/off history as a stepped area chart. A timeline keeps a switch's control or a status type's plate;
+      // a statusline always shows a plate above the chart.
       const key = timelineKey(info.type, rows);
       const series = key ? [{ key, label: key.toUpperCase(), tone: 'amber' }] : [];
-      const control = ['light', 'switch', 'plug'].includes(info.type)
-        ? toggle
-        : ['contact', 'motion', 'active'].includes(info.type)
-          ? (() => {
-              const { tone, label } = statusOf(info, value);
-              return slot('StatusPlate', { tone, label }, <UiStatus tone={tone} label={label} />);
-            })()
-          : null;
+      const plate = () => {
+        const { tone, label } = ['light', 'switch', 'plug'].includes(info.type)
+          ? { tone: isOn(value) ? ('ok' as const) : ('neutral' as const), label: isOn(value) ? 'ON' : 'OFF' }
+          : statusOf(info, value);
+        return slot('StatusPlate', { tone, label }, <UiStatus tone={tone} label={label} />);
+      };
+      const control =
+        info.visual === 'statusline'
+          ? plate()
+          : ['light', 'switch', 'plug'].includes(info.type)
+            ? toggle
+            : ['contact', 'motion', 'active'].includes(info.type)
+              ? plate()
+              : null;
       return (
         <>
           {control}

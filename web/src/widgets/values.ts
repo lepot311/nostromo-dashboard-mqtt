@@ -38,7 +38,7 @@ export function isClosed(value: unknown): boolean | undefined {
   return undefined;
 }
 
-/** Availability from an online/offline payload: plain text, an online boolean, or a state/availability word. */
+/** Availability from an online/offline payload: plain text, a true/false payload, an online boolean, or a state/availability word. */
 export function isOnline(value: unknown): boolean | undefined {
   if (isRecord(value)) {
     if (typeof value.online === 'boolean') return value.online;
@@ -49,9 +49,10 @@ export function isOnline(value: unknown): boolean | undefined {
     }
     return undefined;
   }
+  if (typeof value === 'boolean') return value;
   const text = String(value).trim().toLowerCase();
-  if (text === 'online') return true;
-  if (text === 'offline') return false;
+  if (['online', 'true'].includes(text)) return true;
+  if (['offline', 'false'].includes(text)) return false;
   return undefined;
 }
 

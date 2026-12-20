@@ -71,6 +71,13 @@ db.exec(`
     label TEXT NOT NULL,
     sort INTEGER NOT NULL DEFAULT 0
   );
+
+  -- The latest payload of each topic, kept across restarts. Used until the topic publishes again.
+  CREATE TABLE IF NOT EXISTS last_values (
+    topic TEXT PRIMARY KEY,
+    payload TEXT NOT NULL,
+    t INTEGER NOT NULL
+  );
 `);
 
 // The systems a fresh database starts with. Editable in Settings afterwards.
@@ -206,6 +213,13 @@ export const libraryQueries = {
   `),
   delete: db.prepare('DELETE FROM libraries WHERE id = ?'),
   clearDefault: db.prepare('UPDATE libraries SET is_default = 0'),
+};
+
+export const lastValueQueries = {
+  all: db.prepare<[], { topic: string; payload: string; t: number }>('SELECT topic, payload, t FROM last_values'),
+  upsert: db.prepare<[string, string, number]>(
+    'INSERT INTO last_values (topic, payload, t) VALUES (?, ?, ?) ON CONFLICT(topic) DO UPDATE SET payload = excluded.payload, t = excluded.t',
+  ),
 };
 
 export const history = new HistoryStore(db);

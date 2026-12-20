@@ -142,6 +142,7 @@ export function snapshot() {
       value: latest?.json ?? latest?.payload ?? null,
       lastSeen: latest?.lastSeen ?? null,
       count: latest?.count ?? 0,
+      cached: latest?.cached ?? false,
       enabled: row?.enabled === 1,
       title: row?.title ?? null,
       commandTopic: row?.command_topic ?? null,

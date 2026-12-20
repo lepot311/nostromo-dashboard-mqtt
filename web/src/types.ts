@@ -55,6 +55,7 @@ export const VISUAL_LABELS: Record<string, string> = {
   hex: 'HEX FIELD',
   alert: 'ALERT FLASH',
   timeline: 'TIMELINE',
+  statusline: 'STATUSLINE',
   raw: 'RAW',
 };
 
@@ -64,6 +65,8 @@ export interface TopicInfo {
   value: unknown;
   lastSeen: number | null;
   count: number;
+  /** The value is the last one saved before a server restart, not one received since. */
+  cached: boolean;
   enabled: boolean;
   title: string | null;
   commandTopic: string | null;

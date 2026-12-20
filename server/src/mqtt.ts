@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import mqtt, { type MqttClient } from 'mqtt';
 import { config } from './config';
-import { history } from './db';
+import { db, history, lastValueQueries } from './db';
 import { numericSample, parsePayload } from './detect';
 
 export interface TopicState {
@@ -13,7 +13,12 @@ export interface TopicState {
   count: number;
   /** Numeric fields of this message, or null when it had none. */
   sample: Record<string, number> | null;
+  /** True when this is the last value saved before a restart, not a message received since. */
+  cached: boolean;
 }
+
+/** How often changed last values are written to the database. */
+const SAVE_INTERVAL_MS = 1000;
 
 /** One message as it arrived, kept so the message feed has something to show on open. */
 export interface FeedMessage {
@@ -37,8 +42,26 @@ export class MqttService extends EventEmitter {
   /** The most recent messages, oldest first. */
   readonly feed: FeedMessage[] = [];
   private client?: MqttClient;
+  /** Topics whose latest value has changed since it was last saved. */
+  private unsaved = new Set<string>();
+
+  constructor() {
+    super();
+    for (const row of lastValueQueries.all.all()) {
+      this.topics.set(row.topic, {
+        topic: row.topic,
+        payload: row.payload,
+        json: parsePayload(row.payload),
+        lastSeen: row.t,
+        count: 0,
+        sample: null,
+        cached: true,
+      });
+    }
+  }
 
   start(): void {
+    setInterval(() => this.saveValues(), SAVE_INTERVAL_MS).unref();
     this.client = mqtt.connect(config.mqttUrl, {
       username: config.mqttUsername,
       password: config.mqttPassword,
@@ -66,6 +89,19 @@ export class MqttService extends EventEmitter {
     });
   }
 
+  /** Writes the topics that changed since the last save. */
+  saveValues(): void {
+    if (this.unsaved.size === 0) return;
+    const batch = [...this.unsaved];
+    this.unsaved = new Set();
+    db.transaction(() => {
+      for (const topic of batch) {
+        const state = this.topics.get(topic);
+        if (state) lastValueQueries.upsert.run(topic, state.payload, state.lastSeen);
+      }
+    })();
+  }
+
   private onMessage(topic: string, payload: string): void {
     const previous = this.topics.get(topic);
     const json = parsePayload(payload);
@@ -76,8 +112,10 @@ export class MqttService extends EventEmitter {
       lastSeen: Date.now(),
       count: (previous?.count ?? 0) + 1,
       sample: numericSample(json, payload),
+      cached: false,
     };
     this.topics.set(topic, state);
+    this.unsaved.add(topic);
     this.feed.push({ topic, payload, t: state.lastSeen });
     if (this.feed.length > FEED_LIMIT) this.feed.splice(0, this.feed.length - FEED_LIMIT);
     if (state.sample) history.record(topic, state.lastSeen, state.sample);

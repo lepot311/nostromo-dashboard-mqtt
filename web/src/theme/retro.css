@@ -1081,7 +1081,6 @@ input {
   flex: 1 1 160px;
   min-width: 120px;
   height: var(--touch);
-  max-width: 420px;
 }
 
 .header-heartbeat svg {
@@ -1102,6 +1101,19 @@ input {
   stroke-width: 2;
   stroke-linejoin: round;
   filter: drop-shadow(var(--glow));
+}
+
+/* A value saved before the last restart, not received since: its status plate reads amber. */
+.retro-panel.is-cached .retro-plate,
+.retro-panel.is-cached .retro-plate .retro-led {
+  color: #ffb000;
+}
+
+/* The same for a plate drawn by the Evangelion library. Doubled attribute selector to beat the library's tone rules. */
+.retro-panel.is-cached .eu-sync-plate[data-tone][data-tone] {
+  color: #ffb000;
+  border-color: #ffb000;
+  background: transparent;
 }
 
 /* The head: a dot at the newest sample that pulses. */

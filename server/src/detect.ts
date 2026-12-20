@@ -33,7 +33,20 @@ export const DEFAULT_VISUAL: Record<WidgetType, string> = {
 };
 
 /** Every visual a topic can use. Any of them works for any topic; ones that don't fit its data fall back. */
-export const ALL_VISUALS = ['toggle', 'stat', 'levels', 'area', 'line', 'wave', 'plate', 'hex', 'alert', 'timeline', 'raw'] as const;
+export const ALL_VISUALS = [
+  'toggle',
+  'stat',
+  'levels',
+  'area',
+  'line',
+  'wave',
+  'plate',
+  'hex',
+  'alert',
+  'timeline',
+  'statusline',
+  'raw',
+] as const;
 
 /** Words that stand for 1 or 0 in history: on/off, true/false, open/closed, online/offline. */
 const BOOLEAN_WORDS = new Map<string, number>([
