@@ -848,6 +848,11 @@ input {
   border-bottom-color: transparent;
 }
 
+/* The first widget of a view sits flush with the top of the dashboard. */
+.group-body > .widget-row:first-child > .widget-cell:first-child > .retro-panel {
+  padding-top: 0;
+}
+
 /* Title that opens a widget full screen. Looks like the title text, but is a button. */
 .retro-panel-title-button {
   background: none;
@@ -1053,4 +1058,75 @@ input {
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+}
+
+/* Header: view tabs fill the space beside the title, and a hamburger opens the page menu from the right. */
+.app-header {
+  position: relative;
+}
+
+.header-views {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.header-spacer {
+  flex: 1;
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  margin-left: 12px;
+}
+
+/* Sized to match the buttons beside it. */
+.header-status .retro-plate {
+  min-height: var(--touch);
+  box-sizing: border-box;
+}
+
+.menu-toggle {
+  margin-left: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0 10px;
+  background: transparent;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.menu-toggle span {
+  display: block;
+  height: 2px;
+  background: var(--ink);
+}
+
+.menu-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  min-width: 200px;
+}
+
+.menu-panel .retro-tab,
+.menu-panel .retro-button {
+  width: 100%;
 }

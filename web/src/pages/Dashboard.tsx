@@ -15,7 +15,7 @@ import {
 import { api } from '../api';
 import { useDashboard } from '../state/DashboardContext';
 import { ChartHeightContext, WidgetPanel } from '../widgets/Widget';
-import { UiButton, UiNotice, UiTabs } from '../ui/kit';
+import { UiButton, UiNotice } from '../ui/kit';
 import type { SystemId, ViewInfo } from '../types';
 
 /** Where a dragged widget should land. */
@@ -86,9 +86,9 @@ function nextRows(rows: string[][], topic: string, placement: Placement): string
   return next;
 }
 
-export function Dashboard({ editing }: { editing: boolean }) {
+/** The dashboard's views are chosen in the app header, so the view comes in as a prop. */
+export function Dashboard({ editing, viewId }: { editing: boolean; viewId: number | null }) {
   const { state, refresh } = useDashboard();
-  const [activeViewId, setActiveViewId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<Placement | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -106,12 +106,7 @@ export function Dashboard({ editing }: { editing: boolean }) {
     }
   };
 
-  const view: ViewInfo | undefined = state.views.find((v) => v.id === activeViewId) ?? state.views[0];
-
-  const createView = () => {
-    const name = window.prompt('View name');
-    if (name?.trim()) void run(async () => setActiveViewId((await api.createView(name.trim())).id));
-  };
+  const view: ViewInfo | undefined = state.views.find((v) => v.id === viewId) ?? state.views[0];
 
   /** Shows or hides one system's widgets in the view. */
   const toggleSystem = (system: SystemId) => {
@@ -144,15 +139,6 @@ export function Dashboard({ editing }: { editing: boolean }) {
       onDragCancel={() => setHint(null)}
     >
       <div className="dashboard">
-        <nav className="view-bar" aria-label="Views">
-          <UiTabs
-            items={state.views.map((v) => ({ value: String(v.id), label: v.name.toUpperCase() }))}
-            value={view ? String(view.id) : null}
-            onChange={(value) => setActiveViewId(Number(value))}
-            trailing={editing ? <UiButton variant="tab" onClick={createView}>+ VIEW</UiButton> : undefined}
-          />
-        </nav>
-
         {error && <UiNotice>{error}</UiNotice>}
 
         {!view && <p className="ui-dim">NO VIEWS CONFIGURED. PRESS EDIT TO CREATE ONE.</p>}
