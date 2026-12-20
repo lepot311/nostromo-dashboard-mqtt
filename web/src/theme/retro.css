@@ -1046,3 +1046,11 @@ input {
   border: 0;
   padding: 0;
 }
+
+/* A system's name and its remove button, side by side. */
+.system-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}

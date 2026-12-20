@@ -18,11 +18,11 @@ import {
   UiTag,
 } from '../ui/kit';
 import {
-  SYSTEM_LABELS,
   THEME_LABELS,
   VISUAL_LABELS,
   type LibraryInfo,
   type SlotName,
+  type SystemInfo,
   type Theme,
   type TopicInfo,
   type TopicPosition,
@@ -123,6 +123,8 @@ export function Settings() {
           />
         </div>
       </UiPanel>
+
+      <SystemsPanel systems={state.systems} onRun={run} />
 
       <UiPanel>
         <UiPanelHeader>
@@ -233,7 +235,7 @@ function TopicRow({
   selected: boolean;
   onSelect: () => void;
   libraries: LibraryInfo[];
-  systems: string[];
+  systems: SystemInfo[];
   types: string[];
   allVisuals: string[];
   defaultVisuals: Record<string, string>;
@@ -268,8 +270,8 @@ function TopicRow({
           value={topic.overrideSystem ?? ''}
           label={`System for ${topic.topic}`}
           options={[
-            { value: '', label: `AUTO (${SYSTEM_LABELS[topic.system]})` },
-            ...systems.map((system) => ({ value: system, label: SYSTEM_LABELS[system as keyof typeof SYSTEM_LABELS] })),
+            { value: '', label: `AUTO (${systems.find((s) => s.id === topic.system)?.label ?? 'NONE'})` },
+            ...systems.map((system) => ({ value: system.id, label: system.label })),
           ]}
           onChange={(value) => onSave({ system: value || null })}
         />
@@ -431,5 +433,68 @@ function LibraryCard({
         </div>
       )}
     </article>
+  );
+}
+
+/** Adds, renames and removes the systems that widgets and views are grouped by. */
+function SystemsPanel({
+  systems,
+  onRun,
+}: {
+  systems: SystemInfo[];
+  onRun: (action: () => Promise<unknown>) => Promise<void>;
+}) {
+  const [label, setLabel] = useState('');
+  return (
+    <UiPanel>
+      <UiPanelHeader>
+        <UiPanelTitle>SYSTEMS</UiPanelTitle>
+      </UiPanelHeader>
+      <p className="ui-dim">WIDGETS ARE GROUPED BY THEIR SYSTEM. A VIEW SHOWS THE WIDGETS OF THE SYSTEMS IT LISTS.</p>
+      <div className="bulk-bar">
+        <UiInput
+          aria-label="New system name"
+          placeholder="New system name"
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+        />
+        <UiButton
+          disabled={!label.trim()}
+          onClick={() =>
+            void onRun(async () => {
+              await api.createSystem(label.trim());
+              setLabel('');
+            })
+          }
+        >
+          ADD SYSTEM
+        </UiButton>
+      </div>
+      <div className="bulk-bar">
+        {systems.map((system) => (
+          <span key={system.id} className="system-chip">
+            <UiInput
+              key={system.label}
+              aria-label={`Name of ${system.id}`}
+              defaultValue={system.label}
+              onBlur={(e) => {
+                const next = e.target.value.trim();
+                if (next && next.toUpperCase() !== system.label) void onRun(() => api.renameSystem(system.id, next));
+              }}
+            />
+              <UiButton
+                variant="danger"
+                onClick={() => {
+                  if (window.confirm(`Remove ${system.label}? Its widgets fall back to their default system, and views stop listing it.`)) {
+                    void onRun(() => api.removeSystem(system.id));
+                  }
+                }}
+              >
+                REMOVE
+              </UiButton>
+          </span>
+        ))}
+      </div>
+    </UiPanel>
   );
 }

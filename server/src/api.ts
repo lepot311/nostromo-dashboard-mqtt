@@ -5,6 +5,7 @@ import {
   db,
   history,
   libraryQueries,
+  systemQueries,
   viewQueries,
   widgetQueries,
   type LibraryRow,
@@ -15,7 +16,6 @@ import {
   commandPayload,
   DEFAULT_VISUAL,
   detectType,
-  SYSTEMS,
   systemFor,
   WIDGET_TYPES,
   type SystemId,
@@ -53,12 +53,40 @@ function libraryId(value: unknown): string | null {
   return value;
 }
 
+/** Whether an id names a system in the database. */
+function isSystem(id: string | null | undefined): id is SystemId {
+  return !!id && !!systemQueries.get.get(id);
+}
+
+/** A widget's system: its override if that exists, else its type's default, else none. */
+function effectiveSystem(type: WidgetType, override: string | null): SystemId | null {
+  if (isSystem(override)) return override;
+  const fallback = systemFor(type);
+  return isSystem(fallback) ? fallback : null;
+}
+
+/** Validates a system override from a request: null or '' clears it. */
+function systemChoice(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (!isSystem(value as string)) throw badRequest('Unknown system');
+  return value as string;
+}
+
+/** A label's id: lowercase words joined by dashes, made unique. */
+function systemIdFor(label: string): string {
+  const base = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'system';
+  let id = base;
+  for (let n = 2; isSystem(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
 /** Effective type and system: the user's override if set, otherwise detected from the latest payload. */
 function resolveWidget(topic: string, row: WidgetRow | undefined) {
   const latest = mqttService.topics.get(topic);
   const detected: WidgetType = latest ? detectType(topic, latest.payload, latest.json) : 'raw';
   const type = (row?.type as WidgetType | null) ?? detected;
-  const system: SystemId = (row?.system as SystemId | null) ?? systemFor(type);
+  const system = effectiveSystem(type, row?.system ?? null);
   return { detectedType: detected, type, system, visual: effectiveVisual(type, row?.visual ?? null) };
 }
 
@@ -124,7 +152,7 @@ export function snapshot() {
       commandTopic: row?.command_topic ?? null,
       libraryId: row?.library_id ?? null,
       overrideType: (row?.type as WidgetType | null) ?? null,
-      overrideSystem: (row?.system as SystemId | null) ?? null,
+      overrideSystem: row?.system ?? null,
       overrideVisual: row?.visual ?? null,
       ...resolveWidget(topic, row),
     };
@@ -141,7 +169,7 @@ export function snapshot() {
     const systems: string[] = JSON.parse(view.systems);
     const isShown = (topic: string) => {
       const info = shown.get(topic);
-      return !!info && info.enabled && systems.includes(info.system);
+      return !!info && info.enabled && info.system !== null && systems.includes(info.system);
     };
     const placed = layouts.get(view.id) ?? [];
     const byRow = new Map<number, string[]>();
@@ -167,12 +195,13 @@ export function snapshot() {
     widgetFrame: readSetting('widgetFrame', WIDGET_FRAMES, 'framed'),
     appTitle: readText('appTitle', 'STATION'),
     defaultVisuals: DEFAULT_VISUAL,
-    systems: SYSTEMS,
+    systems: systemQueries.all.all(),
     slotNames: SLOT_NAMES,
   };
 }
 
 const insertView = db.prepare<[string, number]>('INSERT INTO views (name, sort) VALUES (?, ?)');
+const insertSystemView = db.prepare<[string, number, string]>('INSERT INTO views (name, sort, systems) VALUES (?, ?, ?)');
 const insertViewWidget = db.prepare<[number, string, number, number]>(
   'INSERT INTO view_widgets (view_id, topic, row, sort) VALUES (?, ?, ?, ?)',
 );
@@ -231,7 +260,7 @@ export function registerApi(app: FastifyInstance): void {
     const topic = requireString(body.topic, 'topic');
     const existing = widgetQueries.get.get(topic);
     const type = optionalChoice(body.type, WIDGET_TYPES, 'type');
-    const system = optionalChoice(body.system, SYSTEMS, 'system');
+    const system = systemChoice(body.system);
     const next = {
       topic,
       enabled: body.enabled === undefined ? (existing?.enabled ?? 0) : body.enabled ? 1 : 0,
@@ -299,6 +328,52 @@ export function registerApi(app: FastifyInstance): void {
     return { id };
   });
 
+  /** Adds a system, with a view of its own named after it. */
+  app.post('/api/systems', async (request) => {
+    const label = requireString((request.body as { label?: unknown })?.label, 'label');
+    const id = systemIdFor(label);
+    const viewId = db.transaction(() => {
+      systemQueries.insert.run(id, label.toUpperCase(), systemQueries.nextSort.get()?.next ?? 1);
+      const view = insertSystemView.run(label, viewQueries.nextViewSort.get()?.next ?? 1, JSON.stringify([id]));
+      return Number(view.lastInsertRowid);
+    })();
+    bus.emit('changed');
+    return { id, viewId };
+  });
+
+  app.patch<{ Params: { id: string } }>('/api/systems/:id', async (request) => {
+    const id = request.params.id;
+    if (!isSystem(id)) throw new HttpError(404, 'System not found');
+    const label = requireString((request.body as { label?: unknown })?.label, 'label');
+    systemQueries.rename.run(label.toUpperCase(), id);
+    bus.emit('changed');
+    return { ok: true };
+  });
+
+  /**
+   * Removes a system. Its widgets fall back to their type's default. A view that showed only this system
+   * is removed with it; a view that showed other systems too just stops listing it.
+   */
+  app.delete<{ Params: { id: string } }>('/api/systems/:id', async (request) => {
+    const id = request.params.id;
+    if (!isSystem(id)) throw new HttpError(404, 'System not found');
+    db.transaction(() => {
+      db.prepare('UPDATE widgets SET system = NULL WHERE system = ?').run(id);
+      for (const view of viewQueries.views.all()) {
+        const systems: string[] = JSON.parse(view.systems);
+        if (!systems.includes(id)) continue;
+        if (systems.length === 1) {
+          db.prepare('DELETE FROM views WHERE id = ?').run(view.id);
+        } else {
+          db.prepare('UPDATE views SET systems = ? WHERE id = ?').run(JSON.stringify(systems.filter((s) => s !== id)), view.id);
+        }
+      }
+      systemQueries.remove.run(id);
+    })();
+    bus.emit('changed');
+    return { ok: true };
+  });
+
   /** Renames a view and/or sets the systems whose widgets it shows. */
   app.patch<{ Params: { id: string } }>('/api/views/:id', async (request) => {
     const view = viewQueries.view.get(Number(request.params.id));
@@ -307,8 +382,8 @@ export function registerApi(app: FastifyInstance): void {
     const name = body.name === undefined ? view.name : requireString(body.name, 'name');
     let systems = view.systems;
     if (body.systems !== undefined) {
-      if (!Array.isArray(body.systems) || body.systems.some((s) => !(SYSTEMS as readonly string[]).includes(s as string))) {
-        throw badRequest(`systems must be a list of ${SYSTEMS.join(', ')}`);
+      if (!Array.isArray(body.systems) || body.systems.some((s) => !isSystem(s as string))) {
+        throw badRequest('systems must be a list of known systems');
       }
       systems = JSON.stringify([...new Set(body.systems as string[])]);
     }

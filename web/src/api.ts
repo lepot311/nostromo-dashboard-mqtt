@@ -38,6 +38,9 @@ export const api = {
   renameView: (id: number, name: string) => request('PATCH', `/api/views/${id}`, { name }),
   deleteView: (id: number) => request('DELETE', `/api/views/${id}`),
   updateView: (id: number, patch: { name?: string; systems?: string[] }) => request('PATCH', `/api/views/${id}`, patch),
+  createSystem: (label: string) => request<{ id: string }>('POST', '/api/systems', { label }),
+  renameSystem: (id: string, label: string) => request('PATCH', `/api/systems/${id}`, { label }),
+  removeSystem: (id: string) => request('DELETE', `/api/systems/${id}`),
   setViewRows: (id: number, rows: string[][]) => request('PUT', `/api/views/${id}/layout`, { rows }),
 
   addLibrary: (url: string, name?: string) => request('POST', '/api/libraries', { url, name }),

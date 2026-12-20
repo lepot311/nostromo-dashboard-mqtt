@@ -1,8 +1,8 @@
 export const WIDGET_TYPES = ['light', 'switch', 'plug', 'climate', 'contact', 'motion', 'active', 'sensor', 'raw'] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
-export const SYSTEMS = ['power', 'climate', 'lighting', 'security', 'other'] as const;
-export type SystemId = (typeof SYSTEMS)[number];
+/** Systems live in the database. These are the ids a widget type starts in. */
+export type SystemId = string;
 
 const SYSTEM_OF: Record<WidgetType, SystemId> = {
   light: 'lighting',

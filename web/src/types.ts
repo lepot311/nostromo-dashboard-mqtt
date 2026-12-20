@@ -1,5 +1,12 @@
 export type WidgetType = 'light' | 'switch' | 'plug' | 'climate' | 'contact' | 'motion' | 'active' | 'sensor' | 'raw';
-export type SystemId = 'power' | 'climate' | 'lighting' | 'security' | 'other';
+/** A system's id, as stored in the database. */
+export type SystemId = string;
+
+export interface SystemInfo {
+  id: SystemId;
+  label: string;
+  sort: number;
+}
 export type SlotName =
   | 'Shell'
   | 'Switch'
@@ -60,7 +67,8 @@ export interface TopicInfo {
   visual: string;
   detectedType: WidgetType;
   type: WidgetType;
-  system: SystemId;
+  /** Null when the widget's type has no system that still exists. */
+  system: SystemId | null;
 }
 
 export interface ViewInfo {
@@ -99,14 +107,7 @@ export interface AppState {
   widgetFrame: WidgetFrame;
   appTitle: string;
   defaultVisuals: Record<WidgetType, string>;
-  systems: SystemId[];
+  systems: SystemInfo[];
   slotNames: SlotName[];
 }
 
-export const SYSTEM_LABELS: Record<SystemId, string> = {
-  power: 'POWER',
-  climate: 'CLIMATE',
-  lighting: 'LIGHTING',
-  security: 'SECURITY',
-  other: 'OTHER',
-};

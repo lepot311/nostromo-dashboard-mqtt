@@ -16,15 +16,13 @@ import { api } from '../api';
 import { useDashboard } from '../state/DashboardContext';
 import { ChartHeightContext, WidgetPanel } from '../widgets/Widget';
 import { UiButton, UiNotice, UiTabs } from '../ui/kit';
-import { SYSTEM_LABELS, type SystemId, type ViewInfo } from '../types';
+import type { SystemId, ViewInfo } from '../types';
 
 /** Where a dragged widget should land. */
 type Placement =
   | { kind: 'before' | 'after' | 'above' | 'below'; topic: string }
   | { kind: 'gap'; index: number }
   | { kind: 'end' };
-
-const SYSTEMS: SystemId[] = ['security', 'lighting', 'power', 'climate', 'other'];
 
 /** Prefer whatever is under the pointer, so thin gaps between widgets can be targeted. */
 const collision: CollisionDetection = (args) => {
@@ -163,16 +161,16 @@ export function Dashboard({ editing }: { editing: boolean }) {
           <>
             <div className="view-actions">
               <span className="ui-dim">VIEW // {view.name.toUpperCase()}</span>
-              {SYSTEMS.map((system) => (
+              {state.systems.map((system) => (
                 <UiButton
-                  key={system}
+                  key={system.id}
                   variant="tab"
                   hidden={!editing}
-                  active={view.systems.includes(system)}
-                  aria-pressed={view.systems.includes(system)}
-                  onClick={() => toggleSystem(system)}
+                  active={view.systems.includes(system.id)}
+                  aria-pressed={view.systems.includes(system.id)}
+                  onClick={() => toggleSystem(system.id)}
                 >
-                  {SYSTEM_LABELS[system]}
+                  {system.label}
                 </UiButton>
               ))}
               <UiButton

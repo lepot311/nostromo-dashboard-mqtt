@@ -65,7 +65,21 @@ db.exec(`
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS systems (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0
+  );
 `);
+
+// The systems a fresh database starts with. Editable in Settings afterwards.
+if (db.prepare<[], { count: number }>('SELECT COUNT(*) AS count FROM systems').get()?.count === 0) {
+  const seed = db.prepare('INSERT INTO systems (id, label, sort) VALUES (?, ?, ?)');
+  [['security', 'SECURITY'], ['lighting', 'LIGHTING'], ['power', 'POWER'], ['climate', 'CLIMATE'], ['other', 'OTHER']].forEach(
+    ([id, label], sort) => seed.run(id, label, sort + 1),
+  );
+}
 
 // Databases created before visuals existed lack this column.
 if (!db.prepare<[], { name: string }>('PRAGMA table_info(widgets)').all().some((c) => c.name === 'visual')) {
@@ -162,6 +176,21 @@ export const viewQueries = {
     'SELECT view_id, topic, row, sort FROM view_widgets ORDER BY view_id, row, sort',
   ),
   nextViewSort: db.prepare<[], { next: number }>('SELECT COALESCE(MAX(sort), 0) + 1 AS next FROM views'),
+};
+
+export interface SystemRow {
+  id: string;
+  label: string;
+  sort: number;
+}
+
+export const systemQueries = {
+  all: db.prepare<[], SystemRow>('SELECT * FROM systems ORDER BY sort, id'),
+  get: db.prepare<[string], SystemRow>('SELECT * FROM systems WHERE id = ?'),
+  insert: db.prepare<[string, string, number]>('INSERT INTO systems (id, label, sort) VALUES (?, ?, ?)'),
+  rename: db.prepare<[string, string]>('UPDATE systems SET label = ? WHERE id = ?'),
+  remove: db.prepare<[string]>('DELETE FROM systems WHERE id = ?'),
+  nextSort: db.prepare<[], { next: number }>('SELECT COALESCE(MAX(sort), 0) + 1 AS next FROM systems'),
 };
 
 export const libraryQueries = {
