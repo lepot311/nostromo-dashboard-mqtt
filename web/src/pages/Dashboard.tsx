@@ -167,13 +167,13 @@ export function Dashboard({ editing }: { editing: boolean }) {
             items={state.views.map((v) => ({ value: String(v.id), label: v.name.toUpperCase() }))}
             value={view ? String(view.id) : null}
             onChange={(value) => setActiveViewId(Number(value))}
-            trailing={<UiButton variant="tab" onClick={createView}>+ VIEW</UiButton>}
+            trailing={editing ? <UiButton variant="tab" onClick={createView}>+ VIEW</UiButton> : undefined}
           />
         </nav>
 
         {error && <UiNotice>{error}</UiNotice>}
 
-        {!view && <p className="ui-dim">NO VIEWS CONFIGURED. CREATE ONE WITH + VIEW.</p>}
+        {!view && <p className="ui-dim">NO VIEWS CONFIGURED. PRESS EDIT TO CREATE ONE.</p>}
 
         {view && (
           <>
