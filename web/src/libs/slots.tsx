@@ -77,7 +77,17 @@ export function renderSlotComponent(slot: SlotName, Component: Component, p: Slo
     case 'Waveform':
       return <Component phase={p.phase} title={p.title} readout={p.readout} height={p.height ?? 180} />;
     case 'HexField':
-      return <Component mode={p.mode} intensity={p.intensity} title={p.title} />;
+      return (
+        <Component
+          mode={p.mode}
+          intensity={p.intensity}
+          title={p.title}
+          label={false}
+          bands={false}
+          frame={false}
+          interactive={false}
+        />
+      );
     case 'AlertFlash':
       return <Component variant={p.variant ?? 'alert'} open={p.open} word={p.word} contained />;
     case 'Flow':
