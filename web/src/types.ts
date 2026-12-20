@@ -12,7 +12,8 @@ export type SlotName =
   | 'LevelBars'
   | 'Waveform'
   | 'HexField'
-  | 'AlertFlash';
+  | 'AlertFlash'
+  | 'Flow';
 
 export interface HistoryRow {
   t: number;

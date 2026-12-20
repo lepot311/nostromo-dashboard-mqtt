@@ -9,6 +9,8 @@ interface DashboardContextValue {
   error: string | null;
   refresh: () => Promise<void>;
   topic: (name: string) => TopicInfo | undefined;
+  /** When each topic last sent a message, in ms since the epoch. */
+  activity: Record<string, number>;
   /** Recent numeric samples for a topic, oldest first. */
   historyOf: (name: string) => HistoryRow[];
   /** Latest value for a topic: live over WebSocket when available, otherwise the last snapshot. */
@@ -41,6 +43,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState | null>(null);
   const [live, setLive] = useState<Record<string, unknown>>({});
   const [history, setHistory] = useState<Record<string, HistoryRow[]>>({});
+  const [activity, setActivity] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const modules = useLibraryModules(state?.libraries ?? []);
 
@@ -74,6 +77,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         if (message.type === 'topic' && message.topic) {
           const value = message.json ?? message.payload;
           setLive((previous) => ({ ...previous, [message.topic!]: value }));
+          setActivity((previous) => ({ ...previous, [message.topic!]: Date.now() }));
           if (message.sample && message.lastSeen) {
             const row: HistoryRow = { t: message.lastSeen, ...message.sample };
             setHistory((previous) => ({
@@ -147,8 +151,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<DashboardContextValue>(
-    () => ({ state, error, refresh, topic, historyOf, valueOf, command, renderSlot, libraryComponent }),
-    [state, error, refresh, topic, historyOf, valueOf, command, renderSlot, libraryComponent],
+    () => ({ state, error, refresh, topic, activity, historyOf, valueOf, command, renderSlot, libraryComponent }),
+    [state, error, refresh, topic, activity, historyOf, valueOf, command, renderSlot, libraryComponent],
   );
 
   return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;

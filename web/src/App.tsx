@@ -2,10 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { DashboardProvider, useDashboard } from './state/DashboardContext';
 import { Dashboard } from './pages/Dashboard';
 import { Settings } from './pages/Settings';
+import { MapPage } from './pages/Map';
 import { UiButton, UiStatus, UiTabs } from './ui/kit';
 import type { Theme } from './types';
 
-type Page = 'dashboard' | 'settings';
+type Page = 'dashboard' | 'settings' | 'map';
 
 const TITLE = { main: 'STATION', sub: 'MQTT // DASHBOARD' };
 
@@ -42,6 +43,7 @@ function Shell() {
             items={[
               { value: 'dashboard', label: 'DASHBOARD' },
               { value: 'settings', label: 'SETTINGS' },
+              { value: 'map', label: 'MAP' },
             ]}
             value={page}
             onChange={(next) => setPage(next as Page)}
@@ -56,7 +58,9 @@ function Shell() {
         </nav>
       </header>
       <main className="app-main">
-        {page === 'dashboard' ? <Dashboard editing={editing} /> : <Settings />}
+        {page === 'dashboard' && <Dashboard editing={editing} />}
+        {page === 'settings' && <Settings />}
+        {page === 'map' && <MapPage />}
       </main>
     </div>
   );

@@ -22,6 +22,9 @@ export interface SlotProps {
   variant?: 'emergency' | 'danger' | 'alert';
   /** Chart height in pixels. Expanded widgets pass one that fills the window. */
   height?: number;
+  // Flow graph
+  graph?: unknown;
+  breached?: boolean;
   min?: number;
   max?: number;
   label?: string;
@@ -77,5 +80,7 @@ export function renderSlotComponent(slot: SlotName, Component: Component, p: Slo
       return <Component mode={p.mode} intensity={p.intensity} title={p.title} />;
     case 'AlertFlash':
       return <Component variant={p.variant ?? 'alert'} open={p.open} word={p.word} contained />;
+    case 'Flow':
+      return <Component graph={p.graph} breached={p.breached} height={p.height ?? 560} />;
   }
 }

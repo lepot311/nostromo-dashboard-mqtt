@@ -987,3 +987,12 @@ input {
   font-size: 16px;
   color: var(--ink-hot);
 }
+
+/* Map: the mode and view switches sit above the graph, which takes the rest of the window. */
+.map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}

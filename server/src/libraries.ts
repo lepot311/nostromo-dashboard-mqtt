@@ -28,6 +28,7 @@ export const SLOT_NAMES = [
   'Waveform',
   'HexField',
   'AlertFlash',
+  'Flow',
 ] as const;
 export type SlotName = (typeof SLOT_NAMES)[number];
 
