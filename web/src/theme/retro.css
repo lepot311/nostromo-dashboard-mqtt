@@ -996,3 +996,27 @@ input {
   align-items: center;
   margin-bottom: 8px;
 }
+
+/* Map: EvaFlow in the theme's own colour, with no frame background, vignette or attribution. */
+.map-page .eu-flow,
+.map-page .eu-flow .react-flow {
+  background: transparent;
+  --eu-flow-mint: var(--ink);
+  --eu-flow-mint-ink: var(--ink);
+  --eu-flow-mint-line: var(--line);
+  --eu-flow-mint-glow: var(--ink);
+}
+
+.map-page .eu-flow::after,
+.map-page .react-flow__attribution {
+  display: none;
+}
+
+/* Map labels: larger, since the graph opens at a readable zoom and is panned rather than shrunk. */
+/* Labels: more specific than Evangelion's own rules, so they win wherever the stylesheets load. */
+.map-page .eu-flow .eu-flow-row .eu-flow-label,
+.map-page .eu-flow .eu-flow-stack .eu-flow-label,
+.map-page .eu-flow .eu-flow-stack .eu-flow-name,
+.map-page .eu-flow .eu-flow-stack .eu-flow-tag {
+  font-size: 22px;
+}
