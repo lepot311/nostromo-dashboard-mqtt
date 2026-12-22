@@ -360,7 +360,17 @@ export function registerApi(app: FastifyInstance): void {
     const id = request.params.id;
     if (!isSystem(id)) throw new HttpError(404, 'System not found');
     const label = requireString((request.body as { label?: unknown })?.label, 'label');
-    systemQueries.rename.run(label.toUpperCase(), id);
+    const previous = systemQueries.get.get(id)!.label;
+    db.transaction(() => {
+      systemQueries.rename.run(label.toUpperCase(), id);
+      // A view made for this system alone takes the new name too, when it still has the old one.
+      for (const view of viewQueries.views.all()) {
+        const systems: string[] = JSON.parse(view.systems);
+        if (systems.length === 1 && systems[0] === id && view.name.toUpperCase() === previous) {
+          db.prepare('UPDATE views SET name = ? WHERE id = ?').run(label, view.id);
+        }
+      }
+    })();
     bus.emit('changed');
     return { ok: true };
   });
