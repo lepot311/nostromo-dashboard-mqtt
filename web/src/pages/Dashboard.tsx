@@ -158,24 +158,26 @@ export function Dashboard({ editing, viewId }: { editing: boolean; viewId: numbe
                   {system.label}
                 </UiButton>
               ))}
-              <UiButton
-                hidden={!editing}
-                onClick={() => {
-                  const name = window.prompt('Rename view', view.name);
-                  if (name?.trim()) void run(() => api.updateView(view.id, { name: name.trim() }));
-                }}
-              >
-                RENAME
-              </UiButton>
-              <UiButton
-                variant="danger"
-                hidden={!editing}
-                onClick={() => {
-                  if (window.confirm(`Delete view "${view.name}"?`)) void run(() => api.deleteView(view.id));
-                }}
-              >
-                DELETE VIEW
-              </UiButton>
+              {editing && (
+                <div className="view-edit">
+                  <UiButton
+                    onClick={() => {
+                      const name = window.prompt('Rename view', view.name);
+                      if (name?.trim()) void run(() => api.updateView(view.id, { name: name.trim() }));
+                    }}
+                  >
+                    RENAME
+                  </UiButton>
+                  <UiButton
+                    variant="danger"
+                    onClick={() => {
+                      if (window.confirm(`Delete view "${view.name}"?`)) void run(() => api.deleteView(view.id));
+                    }}
+                  >
+                    DELETE VIEW
+                  </UiButton>
+                </div>
+              )}
             </div>
 
             <div className="group-body">

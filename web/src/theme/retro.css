@@ -386,7 +386,14 @@ input {
 }
 
 .view-actions {
-  justify-content: space-between;
+  justify-content: flex-start;
+}
+
+/* Rename and delete sit together at the right of the view's controls. */
+.view-edit {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .group {
